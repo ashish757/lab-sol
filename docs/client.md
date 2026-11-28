@@ -1,29 +1,28 @@
 # Client Documentation
 
-The frontend of the Enterprise Analysis Tool is built to prioritize performant data entry, robust state management, and clear visualization.
+For system-wide context, see [architecture.md](./architecture.md).
 
 ## Tech Stack
 
-- **Framework**: React 19
-- **Build Tool**: Vite (Configured with `server.fs.allow: ['..']` to permit shared imports)
-- **Styling**: Tailwind CSS v4
-- **State & Data Fetching**: Redux Toolkit & RTK Query
-- **Form Handling**: React Hook Form
-- **Validation**: Zod & `@hookform/resolvers`
-- **Routing**: React Router DOM
+- **Framework:** React 19 + TypeScript
+- **Build Tool:** Vite 8 (`client/vite.config.ts`, with `server.fs.allow: ['..']` to import from `../shared`)
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`)
+- **State & Data Fetching:** Redux Toolkit (`client/src/store/slices/authSlice.ts`) & RTK Query (`client/src/store/api/apiSlice.ts`)
+- **Form Handling & Validation:** React Hook Form (`register`, `useWatch`) + Zod (`@hookform/resolvers/zod`)
+- **Routing:** React Router DOM v7 (`client/src/App.tsx`, `client/src/config/routeConfiguration.ts`)
 
 ## Core Architecture
 
-### State Management: RTK Query
-We have successfully eradicated legacy Axios interceptors and TanStack query dependencies. The frontend utilizes `@reduxjs/toolkit/query/react` exclusively for all data fetching and mutation pipelines. RTK Query handles intelligent caching, automatic `Authorization` header injection via Redux state, and dynamic cache invalidation (e.g., automatically refreshing lists when a mutation fires).
+### State Management (RTK Query + Redux)
+- `apiSlice.ts` centralizes all API endpoints, injects `Authorization: Bearer <token>` from `state.auth.token` via `prepareHeaders`, and invalidates cache tags (`Logs`, `Organizations`, `Units`) on mutations.
+- `authSlice.ts` keeps `{ token, user, isAuthenticated }` in Redux memory only (tokens are not persisted in `localStorage`).
 
-### Zero Lag Data Entry & Validation
-The daily log form contains ~30 complex inputs. Typing must be instantaneous. 
-- We achieve zero lag by utilizing uncontrolled components via `react-hook-form` rather than relying on standard `useState` re-renders for every keystroke.
-- The client-side validation schema (`analysisSchema.ts`) is generated dynamically from the primary UI configuration (`analysisConfig.ts`). This avoids duplicate mapping definitions. 
-- By default, form fields are optional (converting empty inputs to `undefined`), allowing partial saves. Strict requirement validation is toggled using `required: true` in the configuration arrays.
+### Daily Log Form & Validation
+- `shared/analysisFields.ts` defines 230 fields across 16 groups (`analysisConfig`).
+- `NewLogPage.tsx` uses uncontrolled `react-hook-form` inputs to avoid per-keystroke re-renders across the large form.
+- `client/src/types/analysisSchema.ts` dynamically generates the Zod schema from `analysisConfig`.
+- `client/src/hooks/useDailyLogCalculations.ts` uses `useWatch` on specific dependency fields to compute live preview values in the UI.
 
-### Strict Dash Namespace Taxonomy
-All protected internal routes are hard-sandboxed under the `/dash/` namespace (e.g., `/org/dash`, `/admin/dash`, `/unit/dash`).
-- Unauthenticated endpoints violently redirect unauthorized requests to `/login`.
-- The root `/` intelligently redirects authenticated users directly to their designated dashboard context, preventing unprotected entry points.
+### Routing & Guards
+- Public routes: `/` (`LandingPage` when unauthenticated, role-dashboard redirect when authenticated), `/login`, `/account/setup`, `/account/staff-setup`, `/account/setup/user`, `/unauthorized`.
+- Protected routes are declared in `client/src/config/routeConfiguration.ts` and wrapped with `ProtectedRoute.tsx` inside `AppLayout.tsx` (`/admin/dash/*`, `/org/dash/*`, `/staff/dash`, `/unit/*`, `/settings`, `/profile`).

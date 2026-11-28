@@ -1,29 +1,15 @@
 # Client-Server Integration
 
-The Enterprise Analysis Tool leverages modern HTTP synchronization patterns to ensure that the React client and NestJS server remain seamlessly connected without manual token gymnastics.
+## Shared Single Source of Truth (`shared/`)
 
-## Single Source of Truth Configurations
-Both the client and server pull from the `shared/` directory.
-- `routes.config.ts`: Ensures that an API endpoint change propagates simultaneously to the frontend fetchers and backend controllers.
-- `analysisFields.ts`: Ensures the UI renders exactly the parameters that the backend Zod validation schema will expect.
+Both `client/` and `server/` import directly from `shared/`:
+- `shared/routes.config.ts`: Defines `apiRoutes`, `clientRoutes`, and `getClientApiPath` so controller paths (`server/src/**/*.controller.ts`) and RTK Query endpoints (`client/src/config/routesConfig.ts`, `client/src/store/api/apiSlice.ts`) stay synchronized. (Exception: `POST /api/calculations/evaluate` is defined directly on `CalculationsController`.)
+- `shared/analysisFields.ts`: Defines `analysisConfig` (230 fields). The client generates Zod validation from it (`client/src/types/analysisSchema.ts`); the server validates request envelopes via `class-validator` DTOs and uses `analysisConfig` for field types/labels in `ReportsService`.
+- `shared/excelMapping.ts`: Maps row numbers in `server/templates/daily_report_template.xlsx` (`rawData` sheet) to field IDs.
 
-## RTK Query State Synchronization
-All network communications flow exclusively through Redux's `apiSlice.ts`.
+## RTK Query Synchronization (`client/src/store/api/apiSlice.ts`)
 
-### 1. Automated Token Injection
-We utilize the `prepareHeaders` lifecycle method inside our `fetchBaseQuery` configuration. When a network request is dispatched, RTK Query automatically inspects the Redux `RootState`, extracts the active `auth.token`, and strictly injects it into the `Authorization: Bearer` header. This eradicates the need for manual Axios interceptors.
-
-### 2. Automated Cache Invalidation
-The frontend relies on declarative tag invalidation.
-- When `useCreateUnitMutation` fires, it declares `invalidatesTags: ['Units', 'Organizations']`. 
-- The moment the server responds with 201 Created, RTK Query immediately dumps its cache for `getOrganizations` and `getUnits`, instantly forcing the UI to refetch and reflect the updated data structures.
-
-## Facade API Endpoints
-To simplify client-side orchestration, the backend exposes highly opinionated Facade endpoints.
-For example, `POST /api/reports/save-and-generate` performs:
-1. Database Insertion
-2. Rules Engine Calculation
-3. Excel Template Hydration
-4. Binary Blob Streaming
-
-This prevents the client from having to make 4 separate HTTP requests and manage intermediate loading states, ensuring a snappy user experience.
+- **Base URL:** Uses `import.meta.env.VITE_API_URL` when `VITE_ENV == "production"`, otherwise `http://localhost:3000`.
+- **Auth Header Injection:** `prepareHeaders` reads `state.auth.token` from Redux and sets `Authorization: Bearer <token>`.
+- **Cache Invalidation:** Uses `tagTypes: ['Logs', 'Organizations', 'Units']` to automatically refetch affected queries after mutations.
+- **Binary Downloads:** `saveAndGenerateReport` and `generateCalculatedReport` use custom `responseHandler`s to read `Blob` responses and extract filenames from `Content-Disposition`.

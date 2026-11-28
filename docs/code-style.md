@@ -1,18 +1,20 @@
 # Code Style & Guidelines
 
-To ensure the codebase remains extremely maintainable and highly legible, all developers must strictly adhere to the following stylistic guidelines.
+See [AGENTS.md](../AGENTS.md) and [contributing.md](./contributing.md) for active repo conventions and workflow rules.
 
-## 1. Naming Conventions
-- **Strict camelCase**: All variables, function names, and properties must use `camelCase`. Avoid PascalCase (unless defining React Components or Types/Classes) and absolutely avoid snake_case.
-- **Descriptive Variable Names**: use self explanotary names for valiables, in some standard cases variable names can be short as well for example.
-  - `req` (Request)
-  - `res` (Response/Result)
-  - `dto` (Data Transfer Object)
+## Naming Conventions
 
-## 2. Comments
-- **Minimal to Zero Comments**: The codebase should be self-documenting. Use clear function signatures, expressive variable names, and logical code splitting.
-- **Why over What**: If a comment is absolutely necessary, it should explain *why* a particular workaround or architecture choice was made, not *what* the code is doing.
+- Use `camelCase` for variables, functions, and non-component files.
+- Use `PascalCase` for React components, DTO/service/controller classes, and TypeScript types/interfaces.
+- Use descriptive, self-explanatory names (standard abbreviations like `req`, `res`, `dto` are acceptable).
 
-## 3. Modularity
-- **Decoupling**: Keep UI separated from business logic. Keep controllers separated from services.
-- **Shared Code**: Any interface, Zod Schema, or constant configuration used by both the Frontend and Backend *must* reside in the root `shared/` directory to prevent mismatch drift.
+## Comments
+
+- Keep comments minimal and avoid emojis.
+- Comment *why* a non-obvious workaround or invariant exists rather than restating *what* the code does.
+
+## Modularity & Validation
+
+- Keep controllers thin and business logic in NestJS services (`server/src/*/*.service.ts`).
+- Keep client data-fetching in `client/src/store/api/apiSlice.ts` and shared contracts in `shared/`.
+- Use `react-hook-form` (`register`) + Zod on the frontend and `class-validator` DTOs on the backend.

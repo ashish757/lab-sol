@@ -1,51 +1,85 @@
-# Deployment Documentation
+# Deployment Guide
 
-The application relies on Docker multi-stage builds and Azure Container Apps for modern, scale-to-zero serverless deployments.
+## Environments
 
-## 1. Dockerization
-The NestJS backend uses a multi-stage `Dockerfile` (`server/Dockerfile`):
-- **Stage 1 (Builder)**: Installs all dependencies, generates the Prisma client, copies the `shared/` and `server/` directories, and runs `npm run build`.
-- **Stage 2 (Production)**: Copies the compiled `dist/` and `package.json`, installs only production dependencies (`npm ci --only=production`), and runs the optimized Node process.
+| Environment | Frontend | Backend | Database |
+| --- | --- | --- | --- |
+| **Local Development** | Vite dev server (`http://localhost:5173`) | NestJS watch server (`http://localhost:3000`) | Local or remote PostgreSQL (`server/.env` `DATABASE_URL`) |
+| **Staging** | TODO: confirm with owner | TODO: confirm with owner | TODO: confirm with owner |
+| **Production** | Vercel SPA (`client/vercel.json` rewrites all routes to `/index.html`); TODO: confirm with owner on exact domain | Azure Container Apps (`labsol-api` in resource group `labsol-rg`, port `3000`) pulling from GHCR | Azure Database for PostgreSQL Flexible Server (`labsol-db-server`) |
 
-## 2. GitHub Container Registry (GHCR)
-Docker images are built and pushed to GitHub Container Registry using Personal Access Tokens (PAT).
-```bash
-docker login ghcr.io -u <username>
-docker build --platform linux/amd64 -f server/Dockerfile -t ghcr.io/<username>/labsol-server:init .
-docker push ghcr.io/<username>/labsol-server:init
-```
+---
 
-## 3. Azure Container Apps
-The backend is deployed to Azure Container Apps, pulling the image from GHCR.
+## Backend Deployment (Docker + GHCR + Azure Container Apps)
 
-**Deployment Command**:
-```bash
-az containerapp create \
-  --name labsol-api \
-  --resource-group labsol-rg \
-  --environment labsol-env \
-  --image ghcr.io/<username>/labsol-server:init \
-  --target-port 3000 \
-  --ingress external \
-  --registry-server ghcr.io \
-  --registry-username <username> \
-  --registry-password <ghcr_pat> \
-  --env-vars \
-    DATABASE_URL="postgresql://..." \
-    RESEND_API_KEY="..." \
-    JWT_SECRET="..." \
-    FRONTEND_URL="..."
-```
+### Container Build (`server/Dockerfile`)
 
-## 4. Azure DB for PostgreSQL
-The application connects to a managed Azure Flexible Server running PostgreSQL. 
-Migrations must be deployed against the remote database using the Container Apps exec command:
-```bash
-az containerapp exec \
-  --name labsol-api \
-  --resource-group labsol-rg \
-  --command "npx prisma migrate deploy"
-```
+The multi-stage `server/Dockerfile` **must be built with the repository root (`.`) as the Docker build context** so it can copy `shared/` alongside `server/`:
 
-## 5. Frontend Deployment
-The React/Vite frontend relies on environment variables (`.env.production`) to locate the backend. During the Vite build step, `VITE_API_URL` is statically injected into the bundle, removing hardcoded `localhost` references.
+- **Stage 1 (`builder`, `node:20-alpine`):**
+  1. Copies `shared/` to `/app/shared`.
+  2. Copies `server/package*.json` and `server/prisma/` to `/app/server`.
+  3. Runs `npm ci` and `npx prisma generate`.
+  4. Copies `server/` and runs `npm run build` (`nest build`).
+- **Stage 2 (`production`, `node:20-alpine`):**
+  1. Installs production dependencies (`npm ci --only=production`) and runs `npx prisma generate`.
+  2. Copies compiled `dist/` from `builder`.
+  3. Switches to non-root user `node`, exposes `3000`, and runs:
+     `npx prisma migrate deploy && node dist/server/src/main.js`
+
+### CI/CD Workflow (`.github/workflows/deploy-backend.yml`)
+
+Triggered manually via `workflow_dispatch`:
+1. Checks out the repository and logs into `ghcr.io` with `GITHUB_TOKEN`.
+2. Builds `./server/Dockerfile` with `context: .` and pushes `ghcr.io/<github.repository_owner>/labsol-api:latest`.
+3. Logs into Azure (`secrets.AZURE_CREDENTIALS`) and runs:
+   `az containerapp update --name labsol-api --resource-group labsol-rg --image ghcr.io/<owner>/labsol-api:latest`
+
+*(Note: `DevOps.txt` at the repo root documents manual `az containerapp` / `docker` commands and is gitignored.)*
+
+---
+
+## Frontend Deployment (Vercel)
+
+- `client/vercel.json` configures SPA fallback rewrites (`/(.*) -> /index.html`).
+- Build command: `npm run build` (`tsc -b && vite build`), outputting to `client/dist/`.
+- `VITE_ENV` and `VITE_API_URL` are baked into the client bundle at Vite build time (`client/src/store/api/apiSlice.ts`, `client/src/utils/urlHelpers.ts`).
+- `TODO: confirm with owner`: Exact Vercel project settings, root directory (`client`), and production domain.
+
+---
+
+## Environment Variables
+
+Never commit real secrets. Only variable names and example formats are listed here.
+
+### Backend (`server/`)
+
+| Variable | Required | Purpose | Example Format |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string for Prisma | `postgresql://user:pass@host:5432/dbname?sslmode=require` |
+| `ENV` | Yes (prod) | Enables production CORS origin and production invite link URL when `"production"` | `development` or `production` |
+| `NODE_ENV` | Recommended | Disables `pino-pretty` transport when `"production"` | `production` |
+| `FRONTEND_URL` | Yes (when `ENV=production`) | Allowed CORS origin and base URL in invite emails | `https://app.example.com` |
+| `JWT_SECRET` | **Critical in prod** | Secret used to sign/verify JWTs (`AuthModule`, `AuthGuard`). Falls back to `'secret'` if unset! | `<64-char random hex string>` |
+| `RESEND_API_KEY` | Yes (for emails) | Resend API key used by `MailService`. Falls back to `'re_mock_key'` if unset. | `re_xxxxxxxxxxxxx` |
+| `MAIL_FROM` | Recommended | Sender address for Resend emails. Falls back to `'onboarding@resend.dev'` if unset. | `noreply@yourdomain.com` |
+| `PORT` | Optional | HTTP listening port (defaults to `3000`) | `3000` |
+
+### Frontend (`client/`)
+
+| Variable | Required | Purpose | Example Format |
+| --- | --- | --- | --- |
+| `VITE_ENV` | Yes (prod) | Switches API base URL from `http://localhost:3000` to `VITE_API_URL` when `"production"` | `development` or `production` |
+| `VITE_API_URL` | Yes (when `VITE_ENV=production`) | Backend API base URL | `https://api.example.com` |
+
+---
+
+## Rollback Procedure
+
+- **Backend (Azure Container Apps):**
+  - Currently `.github/workflows/deploy-backend.yml` overwrites the `:latest` tag on every build, so re-pulling `:latest` cannot revert to a previous image.
+  - Roll back using Azure Container Apps revisions (activate the previous healthy revision via Azure Portal or `az containerapp revision`), or re-build/re-tag a specific git commit SHA in GHCR. `TODO: confirm with owner` on preferred revision/tagging strategy.
+- **Frontend (Vercel):**
+  - Promote a previous deployment in the Vercel dashboard. `TODO: confirm with owner`.
+- **Database (Prisma Migrations):**
+  - Prisma does not auto-generate down migrations. Forward-fix migrations or restore from Azure PostgreSQL automated backups before redeploying an older app revision. `TODO: confirm with owner` on backup/restore runbook.

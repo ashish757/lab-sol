@@ -1,22 +1,27 @@
 # Security & Authentication
 
-Security is paramount. The Enterprise Analysis Tool handles proprietary corporate data and thus enforces strict Role-Based Access Controls (RBAC).
+See also [architecture.md](./architecture.md), [api.md](./api.md), and [status.md](./status.md) for current gaps.
 
-## Roles Hierarchy
-The system uses Prisma Enums to classify users:
-- `SUPER_ADMIN`: Cross-organizational access and deployment control.
-- `ORG_ADMIN`: Organization-level control (inviting staff, creating factory units).
-- `ORG_STAFF`: Read-only viewers at the organizational level.
-- `UNIT_OPERATOR`: Factory-floor data entry analysts restricted to a specific `unitId`.
+## Role Hierarchy (`enum Role` in `server/prisma/schema.prisma`)
 
-## Protected Route Wrappers
-The frontend employs intelligent dynamic routing via `routeConf.ts`. 
-Dashboard mount points evaluate the active Redux authentication session. If a `UNIT_OPERATOR` attempts to access the `/admin/dash` endpoint, the React wrapper intercepts the render cycle and redirects them to the `/unauthorized` route component immediately.
+- `SUPER_ADMIN`: Cross-organization management and org invitations.
+- `ORG_ADMIN`: Organization-scoped management (units, staff/operator invites, user updates, log unlocks).
+- `ORG_STAFF`: Organization-scoped read-only access to org dashboard and logs.
+- `UNIT_OPERATOR`: Unit-scoped access for session settings, daily log submission/locking, and reports.
 
-## Magic Link Onboarding
-We do not use open registration forms.
-1. An Admin dispatches an email via the `/api/users/invite` endpoint.
-2. The server generates a unique `InviteToken` (UUID) with a strict TTL, associated with the target `role` and `orgId`. The user's status is set to `INACTIVE`.
-3. The email contains a link to the public setup boundary (`/account/setup/user?token=...`).
-4. The frontend fetches the pre-configured parameters, prompts the user to create a secure password, and dispatches the activation payload.
-5. The backend validates the payload, hashes the password, marks the token as consumed, and switches the user status to `ACTIVE`.
+## Backend Enforcement
+
+- `AuthGuard` (`server/src/auth/guards/auth.guard.ts`) validates `Authorization: Bearer <jwt>` using `process.env.JWT_SECRET || 'secret'`.
+- `RolesGuard` (`server/src/auth/guards/roles.guard.ts`) checks `@Roles(...)` decorator metadata.
+- Tenant (`orgId`/`unitId`) ownership checks are enforced in services/controllers where implemented (see [status.md](./status.md) for endpoints missing `RolesGuard` or ownership checks).
+
+## Frontend Enforcement
+
+- `client/src/config/routeConfiguration.ts` maps protected routes to `allowedRoles`, enforced by `ProtectedRoute.tsx` (redirects to `/login` or `/unauthorized`).
+- `RoleGuard.tsx` conditionally renders UI controls by role.
+
+## Invite-Only Onboarding
+
+1. Admin triggers `POST /api/organizations/invite` or `POST /api/users/invite`.
+2. `MagicLinkService` stores a bcrypt-hashed `InviteToken` with a 24-hour expiry and emails a link (`/account/setup?token=...` or `/account/staff-setup?token=...`) via Resend.
+3. Public setup pages (`SetupAccount.tsx`, `StaffSetupAccount.tsx`, `UserSetupPage.tsx`) call `GET /api/auth/invite-preview` and submit the activation payload to consume the token and create the `ACTIVE` user.
