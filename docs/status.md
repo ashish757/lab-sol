@@ -47,7 +47,7 @@ Verified from the current codebase:
 4. **Timezone assumptions:** `DailyLogsService` and `NewLogPage.tsx` evaluate day-end and 48-hour auto-lock boundaries using `UTC` (`setUTCHours`, `toISOString().split('T')[0]`), which may not align with local mill timezones (e.g., IST).
 5. **Broken E2E path & workspace clutter:**
    - `server/package.json` `test:e2e` references `./test/jest-e2e.json`, while the directory is named `server/test 22-46-48-891/`.
-   - Root/subfolders contain leftover duplicate/artifact files (`server/node_modules 14-58-19-518/`, `server/src/generated 14-52-58-427/`, `server/src/app.controller.spec.ts 22-46-52-291.ts`, `client/src/assets 22-05-51-577/`, `client/client.zip`, `server/error.log`, `server/clean-duplicates.js`, `server/rename-duplicates.js`).
+   - Root/subfolders still contain leftover duplicate/artifact files (`server/node_modules 14-58-19-518/`, `server/src/generated 14-52-58-427/`, `client/src/assets 22-05-51-577/`, `client/client.zip`, `server/error.log`, `server/clean-duplicates.js`, `server/rename-duplicates.js`). (`server/src/app.controller.spec.ts 22-46-52-291.ts` was removed.)
 
 ---
 

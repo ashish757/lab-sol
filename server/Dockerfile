@@ -40,8 +40,9 @@ COPY server/prisma ./prisma/
 RUN npm ci --only=production
 RUN npx prisma generate
 
-# Copy the compiled dist folder from the builder stage
+# Copy the compiled dist folder and Excel templates from the builder/repo
 COPY --from=builder /app/server/dist ./dist
+COPY server/templates ./templates
 
 # CHANGE 1: Give the built-in 'node' user ownership of the app files
 RUN chown -R node:node /app

@@ -1,0 +1,10 @@
+.git
+.env
+**/.env*
+DevOps.txt
+**/node_modules
+**/node_modules*
+**/dist
+client
+*.log
+*.zip
