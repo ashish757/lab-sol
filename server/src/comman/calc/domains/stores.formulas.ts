@@ -1,12 +1,45 @@
 import { FormulaDefinition } from '../types';
+import { toFiniteNumber } from '../utils';
 
 export const storesConsumptionFormulas: Record<string, FormulaDefinition> = {
-  lime: { label: "Lime", type: 'ADDITIVE', calculate: (data) => Number(data.lime) || 0 },
-  sulphur: { label: "Sulphur", type: 'ADDITIVE', calculate: (data) => Number(data.sulphur) || 0 },
-  ppBags: { label: "Pp Bags", type: 'ADDITIVE', calculate: (data) => Number(data.ppBags) || 0 },
-  millSanitationChemicals: { label: "Mill Sanitation Chemicals", type: 'ADDITIVE', calculate: (data) => Number(data.millSanitationChemicals) || 0 },
-  lubricants: { label: "Lubricants", type: 'ADDITIVE', calculate: (data) => Number(data.lubricants) || 0 },
-  grease: { label: "Grease", type: 'ADDITIVE', calculate: (data) => Number(data.grease) || 0 },
-  phosphoricAcid: { label: "Phosphoric Acid", type: 'ADDITIVE', calculate: (data) => Number(data.phosphoricAcid) || 0 },
-  colourPrecipitant: { label: "Colour Precipitant", type: 'ADDITIVE', calculate: (data) => Number(data.colourPrecipitant) || 0 },
+  lime: {
+    label: 'Lime Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.lime),
+  },
+  sulphur: {
+    label: 'Sulphur Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.sulphur),
+  },
+  ppBags: {
+    label: 'PP Bags Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.ppBags),
+  },
+  millSanitationChemicals: {
+    label: 'Mill Sanitation Chemicals',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.millSanitationChemicals),
+  },
+  lubricants: {
+    label: 'Lubricants Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.lubricants),
+  },
+  grease: {
+    label: 'Grease Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.grease),
+  },
+  phosphoricAcid: {
+    label: 'Phosphoric Acid Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.phosphoricAcid),
+  },
+  colourPrecipitant: {
+    label: 'Colour Precipitant Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.colourPrecipitant),
+  },
 };

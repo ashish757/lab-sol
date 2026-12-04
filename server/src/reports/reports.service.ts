@@ -93,12 +93,37 @@ export class ReportsService {
     return Buffer.from(buffer as any);
   }
 
+  private buildTitleMap(): Map<string, string> {
+    const titleMap = new Map<string, string>();
+    for (const field of getAllFields(analysisConfig)) {
+      const title = field.subLabel
+        ? `${field.label} (${field.subLabel})`
+        : field.label;
+      titleMap.set(field.id, title);
+    }
+    for (const [id, formula] of Object.entries(FormulaRegistry)) {
+      if (formula.label) {
+        titleMap.set(id, formula.label);
+      }
+    }
+    return titleMap;
+  }
+
+  private parseJsonRecord(value: unknown): Record<string, any> {
+    if (!value) return {};
+    if (typeof value === 'string') {
+      return JSON.parse(value) as Record<string, any>;
+    }
+    return value as Record<string, any>;
+  }
+
   /**
    * Fetches a database daily log record and returns a populated Excel buffer.
    */
   async generateDailyReportById(id: string): Promise<Buffer> {
     const log = await this.prisma.dailyLog.findUnique({
       where: { id },
+      include: { calculation: true },
     });
 
     if (!log) {
@@ -107,15 +132,18 @@ export class ReportsService {
       );
     }
 
-    const metrics = (
-      typeof log.payload === 'string' ? JSON.parse(log.payload) : log.payload
-    ) as Record<string, any>;
+    const metrics = this.parseJsonRecord(log.payload);
+    const calculatedMetrics = this.parseJsonRecord(
+      log.calculation?.calculatedMetrics,
+    );
 
-    // Enrich with top-level date
-    const data: Record<string, any> = Object.assign({}, metrics);
-    data.todayDate = log.createdAt
-      ? new Date(log.createdAt).toISOString().split('T')[0]
-      : (metrics.todayDate as string | undefined);
+    const data: Record<string, any> = {
+      ...metrics,
+      ...calculatedMetrics,
+      todayDate: log.createdAt
+        ? new Date(log.createdAt).toISOString().split('T')[0]
+        : (metrics.todayDate as string | undefined),
+    };
 
     this.logger.log(`Generating daily report Excel for log ID: ${id}`);
     return this.generateDailyReportFromData(data);
@@ -128,34 +156,44 @@ export class ReportsService {
   ): Promise<void> {
     let savedLog;
     try {
-      savedLog = await this.dailyLogsService.upsertLog(user.unitId, user.orgId, user, dto);
+      savedLog = await this.dailyLogsService.upsertLog(
+        user.unitId,
+        user.orgId,
+        user,
+        dto,
+      );
     } catch (error) {
-      if (error instanceof ForbiddenException && error.message === 'Log is locked and cannot be edited') {
-        const requestedDate = new Date(dto.createdAt);
+      if (error instanceof ForbiddenException) {
+        const dateStr = new Date(dto.createdAt).toISOString().split('T')[0];
+        const requestedDate = new Date(`${dateStr}T00:00:00.000Z`);
         savedLog = await this.prisma.dailyLog.findUnique({
-          where: { unitId_createdAt: { unitId: user.unitId, createdAt: requestedDate } },
+          where: {
+            unitId_createdAt: { unitId: user.unitId, createdAt: requestedDate },
+          },
         });
         if (!savedLog) throw new NotFoundException('Log not found');
       } else {
         throw error;
       }
     }
-    const metrics = (
-      typeof savedLog.payload === 'string'
-        ? JSON.parse(savedLog.payload)
-        : savedLog.payload
-    ) as Record<string, any>;
 
-    const data: Record<string, any> = Object.assign({}, metrics);
-    data.todayDate = savedLog.createdAt
-      ? new Date(savedLog.createdAt).toISOString().split('T')[0]
-      : (metrics.todayDate as string | undefined);
+    const metrics = this.parseJsonRecord(savedLog.payload);
+    const calculation = await this.prisma.dailyCalculation.findUnique({
+      where: { dailyLogId: savedLog.id },
+    });
+    const calculatedMetrics = this.parseJsonRecord(
+      calculation?.calculatedMetrics,
+    );
 
-    const calculatedData = {
-      ...data,
-      ...this.calculationsService.evaluateFormulas(data)
+    const data: Record<string, any> = {
+      ...metrics,
+      ...calculatedMetrics,
+      todayDate: savedLog.createdAt
+        ? new Date(savedLog.createdAt).toISOString().split('T')[0]
+        : (metrics.todayDate as string | undefined),
     };
-    const buffer = await this.generateDailyReportFromData(calculatedData);
+
+    const buffer = await this.generateDailyReportFromData(data);
 
     res.setHeader(
       'Content-Type',
@@ -174,27 +212,15 @@ export class ReportsService {
   async generateMultiColumnReport(data: Record<string, any>): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Calculations');
+    const titleMap = this.buildTitleMap();
 
-    // Create label mapping from shared config
-    const labelMap = new Map<string, string>();
-    getAllFields(analysisConfig).forEach(field => {
-      labelMap.set(field.id, field.label);
-    });
-
-    // Add explicitly defined formula labels
-    Object.entries(FormulaRegistry).forEach(([id, formula]) => {
-      if (!labelMap.has(id) && formula.label) {
-        labelMap.set(id, formula.label);
-      }
-    });
-
-    // Define columns
+    // Define columns (ID and human-readable Title are kept strictly separate)
     sheet.columns = [
       { header: 'Metric ID', key: 'metricId', width: 30 },
-      { header: 'Metric Name', key: 'metricName', width: 40 },
+      { header: 'Metric Name', key: 'metricName', width: 42 },
       { header: 'On Date', key: 'onDate', width: 20 },
       { header: 'To Month', key: 'toMonth', width: 20 },
-      { header: 'To Date', key: 'toDate', width: 20 }
+      { header: 'To Date', key: 'toDate', width: 20 },
     ];
 
     // Style header row
@@ -203,31 +229,39 @@ export class ReportsService {
     headerRow.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: 'FFE0E0E0' }
+      fgColor: { argb: 'FFE0E0E0' },
     };
 
     for (const [key, value] of Object.entries(data)) {
-      const metricName = labelMap.get(key) || key;
+      if (FormulaRegistry[key]?.hidden) continue;
+
+      const metricName = titleMap.get(key);
+      if (!metricName) {
+        this.logger.warn(
+          `Skipping metric without explicit title in report: ${key}`,
+        );
+        continue;
+      }
 
       if (typeof value === 'object' && value !== null && 'onDate' in value) {
         sheet.addRow({
           metricId: key,
-          metricName: metricName,
+          metricName,
           onDate: value.onDate,
           toMonth: value.toMonth,
-          toDate: value.toDate
+          toDate: value.toDate,
         });
       } else if (typeof value === 'object' && value !== null) {
         sheet.addRow({
           metricId: key,
-          metricName: metricName,
-          onDate: JSON.stringify(value)
+          metricName,
+          onDate: JSON.stringify(value),
         });
       } else {
         sheet.addRow({
           metricId: key,
-          metricName: metricName,
-          onDate: value
+          metricName,
+          onDate: value,
         });
       }
     }

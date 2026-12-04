@@ -59,6 +59,8 @@ export const CustomReportPage = () => {
       for (const [key, val] of Object.entries(calcRaw)) {
         if (val && typeof val === 'object' && 'onDate' in (val as any)) {
           calc[key] = (val as any).onDate;
+          calc[`${key}__toMonth`] = (val as any).toMonth;
+          calc[`${key}__toDate`] = (val as any).toDate;
         } else {
           calc[key] = val;
         }
@@ -83,7 +85,7 @@ export const CustomReportPage = () => {
     
     const headers = selectedFields.map(id => {
       const field = customReportFields.find(f => f.id === id);
-      return field ? field.label : id;
+      return field ? field.label : 'Untitled Field';
     });
     
     const rows = processedData.map(row => {
@@ -284,7 +286,7 @@ export const CustomReportPage = () => {
                             key={id} 
                             className={`px-4 py-3 bg-slate-100 text-[10px] font-black text-slate-600 uppercase tracking-wider border-b border-slate-200 whitespace-nowrap ${index !== selectedFields.length - 1 ? 'border-r border-slate-200' : ''}`}
                           >
-                            {field ? field.label : id}
+                            {field ? field.label : 'Untitled Field'}
                           </th>
                         );
                       })}

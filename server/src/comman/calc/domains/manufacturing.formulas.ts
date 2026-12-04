@@ -1,502 +1,579 @@
 import { FormulaDefinition } from '../types';
+import { safeDivide, toFiniteNumber } from '../utils';
 
 export const manufacturingFormulas: Record<string, FormulaDefinition> = {
-  // --- Raw Data Pass-Throughs (Quantities) ---
-  caneCrushed: { label: "Cane Crushed", type: 'ADDITIVE', calculate: (data) => Number(data.caneCrushed) || 0 },
-  grossMixedJuice: { label: "Gross Mixed Juice", type: 'ADDITIVE', calculate: (data) => Number(data.grossMixedJuice) || 0 },
-  filterCakeProduction: { label: "Filter Cake Production", type: 'ADDITIVE', calculate: (data) => Number(data.filterCakeProduction) || 0 },
-  aMassecuite: { label: "A Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.aMassecuite) || 0 },
-  
-  grossMixedJuiceRawData: { label: "Gross Mixed Juice Raw Data", type: 'ADDITIVE', calculate: (data) => Number(data.grossMixedJuiceRawData) || 0 },
+  // --- Raw Data Pass-Throughs (Quantities, ADDITIVE) ---
+  caneCrushed: {
+    label: 'Cane Crushed',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.caneCrushed),
+  },
+  grossMixedJuice: {
+    label: 'Gross Mixed Juice',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.grossMixedJuice),
+  },
+  filterCakeProduction: {
+    label: 'Filter Cake Production',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.filterCakeProduction),
+  },
+  divertedSyrup: {
+    label: 'Diverted Syrup',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.divertedSyrup),
+  },
+  molassesSentOut: {
+    label: 'Final Molasses Sent Out',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.molassesSentOut),
+  },
+  PlantCrushingCapacity: {
+    label: 'Plant Crushing Capacity (Qtls)',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) => toFiniteNumber(data.PlantCrushingCapacity),
+  },
+  grossMixedJuiceRawData: {
+    label: 'Gross Mixed Juice Raw Data',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.grossMixedJuiceRawData),
+  },
+
   imbibitionWaterCalc: {
-    label: "Imbibition Water Calc", type: 'ADDITIVE',
+    label: 'Imbibition Water Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const rawData = Number(data.imbibitionWaterRawData) || 0;
-      const spGravity = Number(data.imbibitionWaterSpecificGavity) || 0;
+      const rawData = toFiniteNumber(data.imbibitionWaterRawData);
+      const spGravity = toFiniteNumber(data.imbibitionWaterSpecificGavity);
       return rawData * spGravity;
     },
   },
-
   imbibitionPercentCane: {
-    label: "Imbibition Percent Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const water = Number(data.imbibitionWaterCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((water / cane) * 100).toFixed(2));
-    },
+    label: 'Imbibition (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.imbibitionWaterCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   grossMixedJuiceCalc: {
-    label: "Gross Mixed Juice Calc", type: 'ADDITIVE',
+    label: 'Gross Mixed Juice Calculated',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const rawData = Number(data.grossMixedJuiceRawData) || 0;
-      const spGravity = Number(data.mixedJuiceSpecificGravity) || 0;
+      const rawData = toFiniteNumber(data.grossMixedJuiceRawData);
+      const spGravity = toFiniteNumber(data.mixedJuiceSpecificGravity);
       return rawData * spGravity;
     },
   },
 
   DirtCalc: {
-    label: "Dirt Calc", type: 'ADDITIVE',
+    label: 'Dirt Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const gross = Number(data.grossMixedJuiceCalc) || 0;
-      const dirt = Number(data.dirtPercent) || 0;
+      const gross = toFiniteNumber(data.grossMixedJuiceCalc);
+      const dirt = toFiniteNumber(data.dirtPercent);
       return (gross * dirt) / 100;
     },
   },
 
   NetMixedJuiceCalc: {
-    label: "Net Mixed Juice Calc", type: 'ADDITIVE',
+    label: 'Net Mixed Juice Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const gross = Number(data.grossMixedJuiceCalc) || 0;
-      const dirt = Number(data.DirtCalc) || 0;
+      const gross = toFiniteNumber(data.grossMixedJuiceCalc);
+      const dirt = toFiniteNumber(data.DirtCalc);
       return gross - dirt;
     },
   },
 
   NetMixedJuicePercentCane: {
-    label: "Net Mixed Juice Percent Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const net = Number(data.NetMixedJuiceCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((net / cane) * 100).toFixed(2));
-    },
+    label: 'Net Mixed Juice (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.NetMixedJuiceCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   BagasseCalc: {
-    label: "Bagasse Calc", type: 'ADDITIVE',
+    label: 'Bagasse Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const cane = Number(data.caneCrushed) || 0;
-      const water = Number(data.imbibitionWaterCalc) || 0;
-      const grossJuice = Number(data.grossMixedJuiceCalc) || 0;
+      const cane = toFiniteNumber(data.caneCrushed);
+      const water = toFiniteNumber(data.imbibitionWaterCalc);
+      const grossJuice = toFiniteNumber(data.grossMixedJuiceCalc);
       return cane + water - grossJuice;
     },
   },
 
   BagassePercentCane: {
-    label: "Bagasse Percent Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const bagasse = Number(data.BagasseCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((bagasse / cane) * 100).toFixed(2));
-    },
+    label: 'Bagasse (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.BagasseCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   PolinBagasseCalc: {
-    label: "Polin Bagasse Calc", type: 'ADDITIVE',
+    label: 'Pol in Bagasse Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const bagasse = Number(data.BagasseCalc) || 0;
-      const pol = Number(data.bagassePol) || 0;
+      const bagasse = toFiniteNumber(data.BagasseCalc);
+      const pol = toFiniteNumber(data.bagassePol);
       return (bagasse * pol) / 100;
     },
   },
 
   PolinBagassePercent: {
-    label: "Polin Bagasse Percent", type: 'DERIVED',
-    calculate: (data) => {
-      const polInBagasse = Number(data.PolinBagasseCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((polInBagasse / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Bagasse (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinBagasseCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   MoistureinBagasseCalc: {
-    label: "Moisturein Bagasse Calc", type: 'ADDITIVE',
+    label: 'Moisture in Bagasse Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const bagasse = Number(data.BagasseCalc) || 0;
-      const moisture = Number(data.bagasseMoisture) || 0;
+      const bagasse = toFiniteNumber(data.BagasseCalc);
+      const moisture = toFiniteNumber(data.bagasseMoisture);
       return (bagasse * moisture) / 100;
     },
   },
 
   BrixPercentBagasse: {
-    label: "Brix Percent Bagasse", type: 'DERIVED',
+    label: 'Brix (% Bagasse)',
+    type: 'DERIVED',
     calculate: (data) => {
-      const pol = Number(data.bagassePol) || 0;
-      const lmBrix = Number(data.lastMillJuiceBrix) || 0;
-      const lmPol = Number(data.lastMillJuicePol) || 0;
-      const lmPurity = lmBrix === 0 ? 0 : (lmPol / lmBrix) * 100;
-      if (lmPurity === 0) return 0;
-      return Number(((pol / lmPurity) * 100).toFixed(2));
+      const pol = toFiniteNumber(data.bagassePol_Avg);
+      const lmBrix = toFiniteNumber(data.lastMillJuiceBrix_Avg);
+      const lmPol = toFiniteNumber(data.lastMillJuicePol_Avg);
+      const lmPurity = safeDivide(lmPol * 100, lmBrix);
+      return safeDivide(pol * 100, lmPurity, 2);
     },
   },
 
   BrixinBagasse: {
-    label: "Brixin Bagasse", type: 'ADDITIVE',
+    label: 'Brix in Bagasse Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const bagasse = Number(data.BagasseCalc) || 0;
-      const brixPct = Number(data.BrixPercentBagasse) || 0;
+      const bagasse = toFiniteNumber(data.BagasseCalc);
+      const brixPct = toFiniteNumber(data.BrixPercentBagasse);
       return (bagasse * brixPct) / 100;
     },
   },
 
   FiberPercentBagasse: {
-    label: "Fiber Percent Bagasse", type: 'DERIVED',
+    label: 'Fibre (% Bagasse)',
+    type: 'DERIVED',
     calculate: (data) => {
-      const brixPct = Number(data.BrixPercentBagasse) || 0;
-      const moisture = Number(data.bagasseMoisture) || 0;
-      return 100 - brixPct - moisture;
+      const brixPct = toFiniteNumber(data.BrixPercentBagasse);
+      const moisture = toFiniteNumber(data.bagasseMoisture_Avg);
+      if (brixPct === 0 && moisture === 0) return 0;
+      return Number((100 - brixPct - moisture).toFixed(2));
     },
   },
 
   FiberinBagasse: {
-    label: "Fiberin Bagasse", type: 'ADDITIVE',
+    label: 'Fibre in Bagasse Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const bagasse = Number(data.BagasseCalc) || 0;
-      const fiberPct = Number(data.FiberPercentBagasse) || 0;
+      const bagasse = toFiniteNumber(data.BagasseCalc);
+      const fiberPct = toFiniteNumber(data.FiberPercentBagasse);
       return (bagasse * fiberPct) / 100;
     },
   },
 
   FiberPercentCane: {
-    label: "Fiber Percent Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const fiber = Number(data.FiberinBagasse) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((fiber / cane) * 100).toFixed(2));
-    },
+    label: 'Fibre (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.FiberinBagasse) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   BrixinMixedJuiceCalc: {
-    label: "Brixin Mixed Juice Calc", type: 'ADDITIVE',
+    label: 'Brix in Mixed Juice Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const netJuice = Number(data.NetMixedJuiceCalc) || 0;
-      const brix = Number(data.mixedJuiceBrix) || 0;
+      const netJuice = toFiniteNumber(data.NetMixedJuiceCalc);
+      const brix = toFiniteNumber(data.mixedJuiceBrix);
       return (netJuice * brix) / 100;
     },
   },
 
   BrixinMixedJuice: {
-    label: "Brixin Mixed Juice", type: 'DERIVED',
-    calculate: (data) => {
-      const brixJuice = Number(data.BrixinMixedJuiceCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((brixJuice / cane) * 100).toFixed(2));
-    },
+    label: 'Brix in Mixed Juice (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.BrixinMixedJuiceCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   PolinMixedJuiceCalc: {
-    label: "Polin Mixed Juice Calc", type: 'ADDITIVE',
+    label: 'Pol in Mixed Juice Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const netJuice = Number(data.NetMixedJuiceCalc) || 0;
-      const pol = Number(data.mixedJuicePol) || 0;
+      const netJuice = toFiniteNumber(data.NetMixedJuiceCalc);
+      const pol = toFiniteNumber(data.mixedJuicePol);
       return (netJuice * pol) / 100;
     },
   },
 
   PolinMixedJuice: {
-    label: "Polin Mixed Juice", type: 'DERIVED',
-    calculate: (data) => {
-      const polJuice = Number(data.PolinMixedJuiceCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((polJuice / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Mixed Juice (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinMixedJuiceCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   FilterCakePrecentCane: {
-    label: "Filter Cake Precent Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const cake = Number(data.filterCakeProduction) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((cake / cane) * 100).toFixed(2));
-    },
+    label: 'Filter Cake (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.filterCakeProduction) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   PolinFilterCakeCalc: {
-    label: "Polin Filter Cake Calc", type: 'ADDITIVE',
+    label: 'Pol in Filter Cake Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const pol = Number(data.filterCakePol) || 0;
-      const cake = Number(data.filterCakeProduction) || 0;
+      const pol = toFiniteNumber(data.filterCakePol);
+      const cake = toFiniteNumber(data.filterCakeProduction);
       return (pol * cake) / 100;
     },
   },
 
   PolinFilterCake: {
-    label: "Polin Filter Cake", type: 'DERIVED',
-    calculate: (data) => {
-      const polCake = Number(data.PolinFilterCakeCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((polCake / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Filter Cake (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinFilterCakeCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   PolinClearJuiceCalc: {
-    label: "Polin Clear Juice Calc", type: 'ADDITIVE',
+    label: 'Pol in Clear Juice Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const polMixed = Number(data.PolinMixedJuiceCalc) || 0;
-      const polCake = Number(data.PolinFilterCakeCalc) || 0;
+      const polMixed = toFiniteNumber(data.PolinMixedJuiceCalc);
+      const polCake = toFiniteNumber(data.PolinFilterCakeCalc);
       return polMixed - polCake;
     },
   },
 
   PolinClearJuice: {
-    label: "Polin Clear Juice", type: 'DERIVED',
-    calculate: (data) => {
-      const polClear = Number(data.PolinClearJuiceCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((polClear / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Clear Juice (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinClearJuiceCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   ClearJuiceQuantity: {
-    label: "Clear Juice Quantity", type: 'ADDITIVE',
-    calculate: (data) => {
-      const polClear = Number(data.PolinClearJuiceCalc) || 0;
-      const pol = Number(data.clearJuicePol) || 0;
-      if (pol === 0) return 0;
-      return (polClear / pol) * 100;
-    },
+    label: 'Clear Juice Quantity',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinClearJuiceCalc) * 100,
+        toFiniteNumber(data.clearJuicePol),
+      ),
   },
 
   BrixinClearJuiceCalc: {
-    label: "Brixin Clear Juice Calc", type: 'ADDITIVE',
+    label: 'Brix in Clear Juice Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const qty = Number(data.ClearJuiceQuantity) || 0;
-      const brix = Number(data.clearJuiceBrix) || 0;
+      const qty = toFiniteNumber(data.ClearJuiceQuantity);
+      const brix = toFiniteNumber(data.clearJuiceBrix);
       return (qty * brix) / 100;
     },
   },
 
   BrixinClearJuicePercentCane: {
-    label: "Brixin Clear Juice Percent Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const brixClear = Number(data.BrixinClearJuiceCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((brixClear / cane) * 100).toFixed(2));
-    },
+    label: 'Brix in Clear Juice (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.BrixinClearJuiceCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   NonSugarinClearJuice: {
-    label: "Non Sugarin Clear Juice", type: 'ADDITIVE',
+    label: 'Non-Sugar in Clear Juice Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const brixClear = Number(data.BrixinClearJuiceCalc) || 0;
-      const polClear = Number(data.PolinClearJuiceCalc) || 0;
+      const brixClear = toFiniteNumber(data.BrixinClearJuiceCalc);
+      const polClear = toFiniteNumber(data.PolinClearJuiceCalc);
       return brixClear - polClear;
     },
   },
 
   NonSugarinFinalMolasses: {
-    label: "Non Sugarin Final Molasses", type: 'DERIVED',
+    label: 'Non-Sugar in Final Molasses (%)',
+    type: 'DERIVED',
     calculate: (data) => {
-      const brix = Number(data.finalMolassesBrix) || 0;
-      const pol = Number(data.finalMolassesPol) || 0;
-      return brix - pol;
+      const brix = toFiniteNumber(data.finalMolassesBrix_Avg);
+      const pol = toFiniteNumber(data.finalMolassesPol_Avg);
+      return Number((brix - pol).toFixed(2));
     },
   },
 
   EstimatedFinalMolassesCalc: {
-    label: "Estimated Final Molasses Calc", type: 'ADDITIVE',
-    calculate: (data) => {
-      const nsClear = Number(data.NonSugarinClearJuice) || 0;
-      const nsMolasses = Number(data.NonSugarinFinalMolasses) || 0;
-      if (nsMolasses === 0) return 0;
-      return (nsClear / nsMolasses) * 100;
-    },
+    label: 'Estimated Final Molasses Quantity',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.NonSugarinClearJuice) * 100,
+        toFiniteNumber(data.NonSugarinFinalMolasses),
+      ),
   },
 
   EstimatedFinalMolasses: {
-    label: "Estimated Final Molasses", type: 'DERIVED',
-    calculate: (data) => {
-      const estMolasses = Number(data.EstimatedFinalMolassesCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((estMolasses / cane) * 100).toFixed(2));
-    },
+    label: 'Estimated Final Molasses (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.EstimatedFinalMolassesCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   BrixinFinalMolassesCalc: {
-    label: "Brixin Final Molasses Calc", type: 'ADDITIVE',
+    label: 'Brix in Final Molasses Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const estMolasses = Number(data.EstimatedFinalMolassesCalc) || 0;
-      const brix = Number(data.finalMolassesBrix) || 0;
+      const estMolasses = toFiniteNumber(data.EstimatedFinalMolassesCalc);
+      const brix = toFiniteNumber(data.finalMolassesBrix);
       return (estMolasses * brix) / 100;
     },
   },
 
   PolinFinalMolassesCalc: {
-    label: "Polin Final Molasses Calc", type: 'ADDITIVE',
+    label: 'Pol in Final Molasses Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const estMolasses = Number(data.EstimatedFinalMolassesCalc) || 0;
-      const pol = Number(data.finalMolassesPol) || 0;
+      const estMolasses = toFiniteNumber(data.EstimatedFinalMolassesCalc);
+      const pol = toFiniteNumber(data.finalMolassesPol);
       return (estMolasses * pol) / 100;
     },
   },
 
   PolinFinalMolasses: {
-    label: "Polin Final Molasses", type: 'DERIVED',
-    calculate: (data) => {
-      const polMolasses = Number(data.PolinFinalMolassesCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((polMolasses / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Final Molasses (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinFinalMolassesCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   PolinCaneCalc: {
-    label: "Polin Cane Calc", type: 'ADDITIVE',
+    label: 'Pol in Cane Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const polMixed = Number(data.PolinMixedJuiceCalc) || 0;
-      const polBagasse = Number(data.PolinBagasseCalc) || 0;
+      const polMixed = toFiniteNumber(data.PolinMixedJuiceCalc);
+      const polBagasse = toFiniteNumber(data.PolinBagasseCalc);
       return polMixed + polBagasse;
     },
   },
 
   PolinCane: {
-    label: "Polin Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const polCane = Number(data.PolinCaneCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((polCane / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Cane (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinCaneCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   UnknownLossesCalc: {
-    label: "Unknown Losses Calc", type: 'DERIVED', 
+    label: 'Unknown Pol Losses Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const losses = Number(data.unknownLosses) || 0;
-      const cane = Number(data.caneCrushed) || 0;
+      const losses = toFiniteNumber(data.unknownLosses);
+      const cane = toFiniteNumber(data.caneCrushed);
       return (losses * cane) / 100;
     },
   },
 
   PolUndetermined: {
-    label: "Pol Undetermined", type: 'DERIVED',
-    calculate: (data) => {
-      const lossesCalc = Number(data.UnknownLossesCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((lossesCalc / cane) * 100).toFixed(2));
-    },
+    label: 'Undetermined Pol Losses (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.UnknownLossesCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   TotalSyrupCalc: {
-    label: "Total Syrup Calc", type: 'ADDITIVE',
-    calculate: (data) => {
-      const qty = Number(data.ClearJuiceQuantity) || 0;
-      const clearBrix = Number(data.clearJuiceBrix) || 0;
-      const divBrix = Number(data.divertedSyrupBrix) || 0;
-      if (divBrix === 0) return 0;
-      return (qty * clearBrix) / divBrix;
-    },
+    label: 'Total Syrup Quantity',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.ClearJuiceQuantity) *
+          toFiniteNumber(data.clearJuiceBrix),
+        toFiniteNumber(data.divertedSyrupBrix),
+      ),
   },
 
   TotalSyrupPerCane: {
-    label: "Total Syrup Per Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const syrup = Number(data.TotalSyrupCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((syrup / cane) * 100).toFixed(2));
-    },
+    label: 'Total Syrup (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.TotalSyrupCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   DivertedSyrupPerCane: {
-    label: "Diverted Syrup Per Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const syrup = Number(data.divertedSyrup) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((syrup / cane) * 100).toFixed(2));
-    },
+    label: 'Diverted Syrup (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.divertedSyrup) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   BrixinDivertedSyrup: {
-    label: "Brixin Diverted Syrup", type: 'ADDITIVE',
+    label: 'Brix in Diverted Syrup Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const cane = Number(data.caneCrushed) || 0;
-      const pct = Number(data.DivertedSyrupPerCane) || 0;
-      const brix = Number(data.divertedSyrupBrix) || 0;
-      return (cane * pct * brix) / 10000;
+      const syrup = toFiniteNumber(data.divertedSyrup);
+      const brix = toFiniteNumber(data.divertedSyrupBrix);
+      return (syrup * brix) / 100;
     },
   },
 
   PolinDivertedSyrup: {
-    label: "Polin Diverted Syrup", type: 'ADDITIVE',
+    label: 'Pol in Diverted Syrup Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const cane = Number(data.caneCrushed) || 0;
-      const pct = Number(data.DivertedSyrupPerCane) || 0;
-      const pol = Number(data.divertedSyrupPol) || 0;
-      return (cane * pct * pol) / 10000;
+      const syrup = toFiniteNumber(data.divertedSyrup);
+      const pol = toFiniteNumber(data.divertedSyrupPol);
+      return (syrup * pol) / 100;
     },
   },
 
   NonSugarinDivertedSyrup: {
-    label: "Non Sugarin Diverted Syrup", type: 'ADDITIVE',
+    label: 'Non-Sugar in Diverted Syrup Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const brix = Number(data.BrixinDivertedSyrup) || 0;
-      const pol = Number(data.PolinDivertedSyrup) || 0;
+      const brix = toFiniteNumber(data.BrixinDivertedSyrup);
+      const pol = toFiniteNumber(data.PolinDivertedSyrup);
       return brix - pol;
     },
   },
 
   PolinDivertedSyrupPerCane: {
-    label: "Polin Diverted Syrup Per Cane", type: 'DERIVED',
-    calculate: (data) => {
-      const pol = Number(data.PolinDivertedSyrup) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((pol / cane) * 100).toFixed(2));
-    },
+    label: 'Pol in Diverted Syrup (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.PolinDivertedSyrup) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   TotalLossesCalc: {
-    label: "Total Losses Calc", type: 'DERIVED', 
+    label: 'Total Pol Losses Quantity',
+    type: 'DERIVED',
     calculate: (data) => {
-      const bagasse = Number(data.PolinBagasseCalc) || 0;
-      const filter = Number(data.PolinFilterCakeCalc) || 0;
-      const molasses = Number(data.PolinFinalMolassesCalc) || 0;
-      const unknown = Number(data.UnknownLossesCalc) || 0;
-      const diverted = Number(data.PolinDivertedSyrup) || 0;
+      const bagasse = toFiniteNumber(data.PolinBagasseCalc);
+      const filter = toFiniteNumber(data.PolinFilterCakeCalc);
+      const molasses = toFiniteNumber(data.PolinFinalMolassesCalc);
+      const unknown = toFiniteNumber(data.UnknownLossesCalc);
+      const diverted = toFiniteNumber(data.PolinDivertedSyrup);
       return bagasse + filter + molasses + unknown + diverted;
     },
   },
 
   TotalLosses: {
-    label: "Total Losses", type: 'DERIVED',
-    calculate: (data) => {
-      const losses = Number(data.TotalLossesCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((losses / cane) * 100).toFixed(2));
-    },
+    label: 'Total Pol Losses (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.TotalLossesCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   RecoveryCalc: {
-    label: "Recovery Calc", type: 'ADDITIVE',
+    label: 'Estimated Sugar Recovery Quantity',
+    type: 'ADDITIVE',
     calculate: (data) => {
-      const polCane = Number(data.PolinCaneCalc) || 0;
-      const losses = Number(data.TotalLossesCalc) || 0;
+      const polCane = toFiniteNumber(data.PolinCaneCalc);
+      const losses = toFiniteNumber(data.TotalLossesCalc);
       return polCane - losses;
     },
   },
 
   Recovery: {
-    label: "Recovery", type: 'DERIVED',
-    calculate: (data) => {
-      const rec = Number(data.RecoveryCalc) || 0;
-      const cane = Number(data.caneCrushed) || 0;
-      if (cane === 0) return 0;
-      return Number(((rec / cane) * 100).toFixed(2));
-    },
+    label: 'Estimated Sugar Recovery (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.RecoveryCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
   },
 
   PolinSugar: {
-    label: "Polin Sugar", type: 'DERIVED',
+    label: 'Pol in Sugar (% Cane)',
+    type: 'DERIVED',
     calculate: (data) => {
-      const rec = Number(data.Recovery) || 0;
-      const polPct = Number(data.polPercentSugar) || 0;
-      return (rec * polPct) / 100;
+      const rec = toFiniteNumber(data.Recovery);
+      const polPct = toFiniteNumber(data.polPercentSugar_Avg);
+      return Number(((rec * polPct) / 100).toFixed(2));
     },
-  }
+  },
 };

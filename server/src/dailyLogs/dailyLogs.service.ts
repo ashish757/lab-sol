@@ -13,6 +13,15 @@ export class DailyLogsService {
     private readonly calculationsService: CalculationsService,
   ) {}
 
+  private normalizeUtcDate(dateInput: string | Date): Date {
+    const parsed = new Date(dateInput);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestException(`Invalid date: ${dateInput}`);
+    }
+    const dateStr = parsed.toISOString().split('T')[0];
+    return new Date(`${dateStr}T00:00:00.000Z`);
+  }
+
   async autoLockAndFillMissedDays(unitId: string, orgId: string, sessionData: any) {
     if (!sessionData || !sessionData.isLocked || !sessionData.sessionStartDate) return;
 
@@ -50,6 +59,7 @@ export class DailyLogsService {
     
     const existingDates = new Set(logs.map(l => l.createdAt.toISOString().split('T')[0]));
     const currentDate = new Date(`${sessionData.sessionStartDate}T00:00:00Z`);
+    let earliestInsertedMissedDate: Date | null = null;
     
     while (true) {
       const closeDate = new Date(currentDate);
@@ -63,9 +73,10 @@ export class DailyLogsService {
       if (sessionData.sessionOffDate && dateStr > sessionData.sessionOffDate) break;
 
       if (!existingDates.has(dateStr)) {
-        await this.prisma.dailyLog.create({
+        const missedDate = new Date(`${dateStr}T00:00:00Z`);
+        const missedLog = await this.prisma.dailyLog.create({
           data: {
-            createdAt: new Date(`${dateStr}T00:00:00Z`),
+            createdAt: missedDate,
             status: LogStatus.LOCKED,
             lockedAt: new Date(),
             dayType: LogDayType.MISSED_SHUTDOWN,
@@ -75,9 +86,31 @@ export class DailyLogsService {
             sessionDataId: sessionData.id,
           }
         });
+        await this.calculationsService.processCalculations(missedLog.id, {});
+        if (!earliestInsertedMissedDate || missedDate < earliestInsertedMissedDate) {
+          earliestInsertedMissedDate = missedDate;
+        }
         existingDates.add(dateStr);
       }
       currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+    }
+
+    if (earliestInsertedMissedDate) {
+      const subsequentLogs = await this.prisma.dailyLog.findMany({
+        where: {
+          unitId,
+          sessionDataId: sessionData.id,
+          createdAt: { gt: earliestInsertedMissedDate },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      for (const subLog of subsequentLogs) {
+        const subPayload =
+          typeof subLog.payload === 'string'
+            ? JSON.parse(subLog.payload)
+            : (subLog.payload as Record<string, any>);
+        await this.calculationsService.processCalculations(subLog.id, subPayload);
+      }
     }
   }
 
@@ -106,7 +139,7 @@ export class DailyLogsService {
   }
 
   async upsertLog(unitId: string, orgId: string, currentUser: any, dto: UpsertDailyLogDto & { dayType?: LogDayType }) {
-    const requestedDate = new Date(dto.createdAt);
+    const requestedDate = this.normalizeUtcDate(dto.createdAt);
     const requestedDateStr = requestedDate.toISOString().split('T')[0];
 
     const session = await this.prisma.sessionData.findFirst({
@@ -273,9 +306,9 @@ export class DailyLogsService {
   }
 
   async findByDate(dateString: string, currentUser: any) {
-    const start = new Date(dateString);
-    const end = new Date(dateString);
-    end.setDate(end.getDate() + 1);
+    const start = this.normalizeUtcDate(dateString);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
 
     const whereClause: any = {
       createdAt: { gte: start, lt: end },

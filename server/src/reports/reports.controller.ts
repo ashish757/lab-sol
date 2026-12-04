@@ -82,11 +82,15 @@ export class ReportsController {
   ): Promise<void> {
     try {
       await this.reportsService.saveAndGenerateReport(dto, res, req.user);
-    } catch (error) {
-      console.error(error);
-      res
-        .status(500)
-        .send('Internal server error generating and saving spreadsheet');
+    } catch (error: any) {
+      if (typeof error?.getStatus === 'function') {
+        res.status(error.getStatus()).send(error.message);
+      } else {
+        console.error(error);
+        res
+          .status(500)
+          .send('Internal server error generating and saving spreadsheet');
+      }
     }
   }
 

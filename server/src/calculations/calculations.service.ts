@@ -1,8 +1,24 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { LogDayType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FormulaRegistry } from '../comman/calc/formulas';
 import { TimeMetric } from '../comman/calc/types';
-import { Prisma } from '@prisma/client';
+
+function sanitizeNumber(value: unknown): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function parseCapacityInQtls(rawCapacity: string | null | undefined): number {
+  if (!rawCapacity) return 0;
+  const numericMatch = rawCapacity.match(/[\d.]+/);
+  if (!numericMatch) return 0;
+  const parsed = Number(numericMatch[0]);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+  if (/qtl/i.test(rawCapacity)) return parsed;
+  // SessionSettingsPage specifies capacity in TCD (Tonnes Cane per Day); 1 Ton = 10 Qtls
+  return parsed * 10;
+}
 
 @Injectable()
 export class CalculationsService {
@@ -16,65 +32,75 @@ export class CalculationsService {
    * @param preCalculated Overrides for DFS (used to pass toMonth/toDate sums into derived calculations).
    */
   public evaluateFormulas(
-    rawData: Record<string, any>, 
-    preCalculated: Record<string, any> = {}
+    rawData: Record<string, any>,
+    preCalculated: Record<string, any> = {},
   ): Record<string, any> {
     const cache: Record<string, any> = {};
     const visited = new Set<string>();
 
     const dfsEvaluate = (prop: string): any => {
       // 1. Check cache first
-      if (cache.hasOwnProperty(prop)) return cache[prop];
-      
+      if (Object.prototype.hasOwnProperty.call(cache, prop)) return cache[prop];
+
       // 2. Prevent Circular Dependencies
       if (visited.has(prop)) {
         this.logger.error(`Circular Dependency detected for formula: ${prop}`);
-        throw new BadRequestException(`Circular Dependency detected for formula: ${prop}`);
+        throw new BadRequestException(
+          `Circular Dependency detected for formula: ${prop}`,
+        );
       }
 
       // 3. Use Pre-Calculated Overrides (CRITICAL for toMonth/toDate derived formulas)
-      if (preCalculated.hasOwnProperty(prop)) {
+      if (Object.prototype.hasOwnProperty.call(preCalculated, prop)) {
         cache[prop] = preCalculated[prop];
         return preCalculated[prop];
       }
 
       visited.add(prop);
 
-      let result;
+      let result: any;
       if (FormulaRegistry[prop]) {
-          // Create a Proxy around an empty object to intercept gets
-          const proxy = new Proxy({}, {
+        const proxy = new Proxy(
+          {},
+          {
             get: (target, key: string | symbol) => {
               if (typeof key === 'symbol') return Reflect.get(target, key);
-              if (['hasOwnProperty', 'toString', 'valueOf', 'constructor'].includes(key)) {
+              if (
+                ['hasOwnProperty', 'toString', 'valueOf', 'constructor'].includes(
+                  key,
+                )
+              ) {
                 return Reflect.get(target, key);
               }
-              
-              // THE FIX: If a formula asks for its own exact name, bypass the evaluation 
-              // and hand it the raw input data (or pre-calculated sum) directly!
+
+              // Self-reference reads the raw input (or pre-calculated sum) directly
               if (key === prop) {
-                return preCalculated.hasOwnProperty(key as string) 
-                  ? preCalculated[key as string] 
-                  : rawData[key as string];
+                return Object.prototype.hasOwnProperty.call(preCalculated, key)
+                  ? preCalculated[key]
+                  : rawData[key];
               }
-              
-              // Recursively evaluate the dependency
-              return dfsEvaluate(key as string);
-            }
-          });
-          
-          try {
-            result = FormulaRegistry[prop].calculate(proxy);
-          } catch (error: any) {
-            if (error.name === 'BadRequestException' || error.message.includes('Circular')) {
-              throw error; // Re-throw circular dependency exceptions
-            }
-            // Cannot use this.logger here directly if it's a nested function without context, but we are inside evaluateFormulas so we can if we bind it. 
-            // We'll just set it to null.
-            result = null; // Fail explicitly instead of silent 0
+
+              return dfsEvaluate(key);
+            },
+          },
+        );
+
+        try {
+          result = sanitizeNumber(FormulaRegistry[prop].calculate(proxy));
+        } catch (error: any) {
+          if (
+            error.name === 'BadRequestException' ||
+            error.message?.includes('Circular')
+          ) {
+            throw error;
           }
-        } else {
-        // Base case: it's a raw data point
+          this.logger.warn(
+            `Formula evaluation failed for ${prop}: ${error?.message ?? error}`,
+          );
+          result = 0;
+        }
+      } else {
+        // Base case: raw input field
         result = rawData[prop];
       }
 
@@ -83,7 +109,6 @@ export class CalculationsService {
       return result;
     };
 
-    // Evaluate EVERYTHING in the registry to maintain the snapshot integrity
     const allFormulaIds = Object.keys(FormulaRegistry);
     for (const id of allFormulaIds) {
       dfsEvaluate(id);
@@ -98,19 +123,36 @@ export class CalculationsService {
   async processCalculations(dailyLogId: string, payload: Record<string, any>) {
     const currentLog = await this.prisma.dailyLog.findUnique({
       where: { id: dailyLogId },
+      include: { sessionData: true },
     });
 
     if (!currentLog) {
-      this.logger.warn(`DailyLog ${dailyLogId} not found, aborting calculations.`);
+      this.logger.warn(
+        `DailyLog ${dailyLogId} not found, aborting calculations.`,
+      );
       return null;
     }
 
-    // 1. Fetch Snapshot (Yesterday's Calculation)
+    const effectivePayload: Record<string, any> = { ...payload };
+    if (
+      effectivePayload.PlantCrushingCapacity === undefined &&
+      currentLog.dayType === LogDayType.NORMAL
+    ) {
+      const sessionCapacityQtls = parseCapacityInQtls(
+        currentLog.sessionData?.crushingCapacity,
+      );
+      if (sessionCapacityQtls > 0) {
+        effectivePayload.PlantCrushingCapacity = sessionCapacityQtls;
+      }
+    }
+
+    // 1. Fetch most recent preceding log that has a calculation in the same session
     const yesterdayLog = await this.prisma.dailyLog.findFirst({
       where: {
         unitId: currentLog.unitId,
         sessionDataId: currentLog.sessionDataId,
         createdAt: { lt: currentLog.createdAt },
+        calculation: { isNot: null },
       },
       orderBy: { createdAt: 'desc' },
       include: { calculation: true },
@@ -118,33 +160,45 @@ export class CalculationsService {
 
     let yesterdayMetrics: Record<string, TimeMetric> = {};
     if (yesterdayLog?.calculation?.calculatedMetrics) {
-      yesterdayMetrics = typeof yesterdayLog.calculation.calculatedMetrics === 'string'
-        ? JSON.parse(yesterdayLog.calculation.calculatedMetrics)
-        : yesterdayLog.calculation.calculatedMetrics;
+      yesterdayMetrics =
+        typeof yesterdayLog.calculation.calculatedMetrics === 'string'
+          ? JSON.parse(yesterdayLog.calculation.calculatedMetrics)
+          : yesterdayLog.calculation.calculatedMetrics;
     }
 
-    // 2. Check Temporal Boundaries
+    // 2. Check Temporal Boundaries (month change compares against previous log's UTC year+month)
     const currentDate = new Date(currentLog.createdAt);
-    const isFirstOfMonth = currentDate.getUTCDate() === 1;
     const isFirstOfSeason = !yesterdayLog;
+    const isNewMonth =
+      !yesterdayLog ||
+      (() => {
+        const prevDate = new Date(yesterdayLog.createdAt);
+        return (
+          prevDate.getUTCFullYear() !== currentDate.getUTCFullYear() ||
+          prevDate.getUTCMonth() !== currentDate.getUTCMonth()
+        );
+      })();
 
     // 3. Pass 1: Calculate onDate values using today's payload
-    const onDateMetrics = this.evaluateFormulas(payload);
+    const onDateMetrics = this.evaluateFormulas(effectivePayload);
 
     const calculatedMetrics: Record<string, TimeMetric> = {};
-    const toMonthSums: Record<string, any> = {};
-    const toDateSums: Record<string, any> = {};
+    const toMonthSums: Record<string, number> = {};
+    const toDateSums: Record<string, number> = {};
 
     const allFormulaIds = Object.keys(FormulaRegistry);
 
     // 4. Pass 2: Additive Aggregation
     for (const id of allFormulaIds) {
       const formulaDef = FormulaRegistry[id];
-      const onDateVal = Number(onDateMetrics[id]) || 0;
+      const onDateVal = sanitizeNumber(onDateMetrics[id]);
 
       if (formulaDef.type === 'ADDITIVE') {
-        const toMonth = isFirstOfMonth ? onDateVal : onDateVal + (Number(yesterdayMetrics[id]?.toMonth) || 0);
-        const toDate = isFirstOfSeason ? onDateVal : onDateVal + (Number(yesterdayMetrics[id]?.toDate) || 0);
+        const prevToMonth = sanitizeNumber(yesterdayMetrics[id]?.toMonth);
+        const prevToDate = sanitizeNumber(yesterdayMetrics[id]?.toDate);
+
+        const toMonth = isNewMonth ? onDateVal : onDateVal + prevToMonth;
+        const toDate = isFirstOfSeason ? onDateVal : onDateVal + prevToDate;
 
         calculatedMetrics[id] = {
           onDate: onDateVal,
@@ -152,25 +206,29 @@ export class CalculationsService {
           toDate,
         };
 
-        // Store these sums to feed into the Derived calculation context
         toMonthSums[id] = toMonth;
         toDateSums[id] = toDate;
       }
     }
 
-    // 5. Pass 3: Derived Aggregation
-    // Feed the additive sums as 'preCalculated' overrides so derived formulas use the aggregated data
-    const toMonthDerivedMetrics = this.evaluateFormulas(payload, toMonthSums);
-    const toDateDerivedMetrics = this.evaluateFormulas(payload, toDateSums);
+    // 5. Pass 3: Derived Aggregation using cumulative ADDITIVE sums
+    const toMonthDerivedMetrics = this.evaluateFormulas(
+      effectivePayload,
+      toMonthSums,
+    );
+    const toDateDerivedMetrics = this.evaluateFormulas(
+      effectivePayload,
+      toDateSums,
+    );
 
     for (const id of allFormulaIds) {
       const formulaDef = FormulaRegistry[id];
-      
+
       if (formulaDef.type === 'DERIVED') {
         calculatedMetrics[id] = {
-          onDate: Number(onDateMetrics[id]) || 0,
-          toMonth: Number(toMonthDerivedMetrics[id]) || 0,
-          toDate: Number(toDateDerivedMetrics[id]) || 0,
+          onDate: sanitizeNumber(onDateMetrics[id]),
+          toMonth: sanitizeNumber(toMonthDerivedMetrics[id]),
+          toDate: sanitizeNumber(toDateDerivedMetrics[id]),
         };
       }
     }
@@ -179,15 +237,19 @@ export class CalculationsService {
     const record = await this.prisma.dailyCalculation.upsert({
       where: { dailyLogId },
       update: {
-        calculatedMetrics: calculatedMetrics as unknown as Prisma.InputJsonValue,
+        calculatedMetrics:
+          calculatedMetrics as unknown as Prisma.InputJsonValue,
       },
       create: {
         dailyLogId,
-        calculatedMetrics: calculatedMetrics as unknown as Prisma.InputJsonValue,
+        calculatedMetrics:
+          calculatedMetrics as unknown as Prisma.InputJsonValue,
       },
     });
 
-    this.logger.log(`Calculations processed successfully for log ${dailyLogId}`);
+    this.logger.log(
+      `Calculations processed successfully for log ${dailyLogId}`,
+    );
     return record;
   }
 }

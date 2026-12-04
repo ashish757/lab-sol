@@ -10,6 +10,7 @@ export type FormulaFunction = (data: Record<string, any>) => number;
 
 export interface FormulaDefinition {
   type: AggregationType;
-  label?: string;
+  label: string;
+  hidden?: boolean;
   calculate: FormulaFunction;
 }

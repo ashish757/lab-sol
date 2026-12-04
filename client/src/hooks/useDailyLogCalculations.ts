@@ -113,7 +113,7 @@ export const CALCULATIONS_CONFIG: CalculationConfig[] = [
   {
     targetField: "grossMixedJuice",
     dependencies: ["grossMixedJuiceRawData", "mixedJuiceSpecificGravity"],
-    calculate: (values) => parseNum(values.grossMixedJuiceRawData) * parseNum(values.imbibitionWater),
+    calculate: (values) => parseNum(values.grossMixedJuiceRawData) * parseNum(values.mixedJuiceSpecificGravity),
   }
 ];
 

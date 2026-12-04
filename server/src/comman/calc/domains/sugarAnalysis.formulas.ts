@@ -1,93 +1,110 @@
 import { FormulaDefinition } from '../types';
+import { safeDivide, toFiniteNumber } from '../utils';
 
 export const sugarAnalysisLGradeFormulas: Record<string, FormulaDefinition> = {
-  // 1. Calculate the hidden "Products" (Quantity x Quality) - These are ADDITIVE
+  // 1. Weighted Products (Quantity x Quality) - ADDITIVE, hidden from reports
   _LsugarColourGs10_Product: {
-    label: "Lsugar Colour Gs10 Product", type: 'ADDITIVE',
-    calculate: (data) => (Number(data.LsugarColourGs10) || 0) * (Number(data.l31) || 0),
+    label: 'L-31 Sugar Colour GS-10 Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.l31sugarColourGs10) * toFiniteNumber(data.l31),
   },
   _LsugarColourGs8_Product: {
-    label: "Lsugar Colour Gs8 Product", type: 'ADDITIVE',
-    calculate: (data) => (Number(data.LsugarColourGs8) || 0) * (Number(data.l31) || 0),
+    label: 'L-31 Sugar Colour GS-8 Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.l31sugarColourGs8) * toFiniteNumber(data.l31),
   },
   _LsugarReflectance_Product: {
-    label: "Lsugar Reflectance Product", type: 'ADDITIVE',
-    calculate: (data) => (Number(data.LsugarReflectance) || 0) * (Number(data.l31) || 0),
+    label: 'L-31 Sugar Reflectance Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.l31sugarReflectance) * toFiniteNumber(data.l31),
   },
   _Lmoisture_Product: {
-    label: "Lmoisture Product", type: 'ADDITIVE',
-    calculate: (data) => (Number(data.Lmoisture) || 0) * (Number(data.l31) || 0),
+    label: 'L-31 Sugar Moisture Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.l31moisture) * toFiniteNumber(data.l31),
   },
   _llBoldColour_Product: {
-    label: "Ll Bold Colour Product", type: 'ADDITIVE',
-    calculate: (data) => (Number(data.llBoldColour) || 0) * (Number(data.llBold) || 0),
+    label: 'LL Bold Sugar Colour Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.llBoldColour) * toFiniteNumber(data.llBold),
   },
   _L30sugarColourGs10_Product: {
-    label: "L30sugar Colour Gs10 Product", type: 'ADDITIVE',
-    calculate: (data) => (Number(data.L30sugarColourGs10) || 0) * (Number(data.l30) || 0),
+    label: 'L-30 Sugar Colour GS-10 Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.l30sugarColourGs10) * toFiniteNumber(data.l30),
   },
 
-  // 2. Calculate the actual visible metrics - These are DERIVED
-  // The engine will divide today's Product by today's Qty for the 'onDate' value,
-  // and it will divide the Month's Total Product by the Month's Total Qty for the 'toMonth' value!
-  
+  // 2. Weighted Averages - DERIVED
   LsugarColourGs10_Avg: {
-    label: "Lsugar Colour Gs10 Avg", type: 'DERIVED',
-    calculate: (data) => {
-      const product = Number(data._LsugarColourGs10_Product) || 0;
-      const qty = Number(data.l31) || 0;
-      if (qty === 0) return 0;
-      return Number((product / qty).toFixed(2));
-    },
+    label: 'L-31 Sugar Colour GS-10 (Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._LsugarColourGs10_Product),
+        toFiniteNumber(data.l31),
+        2,
+      ),
   },
-  
   LsugarColourGs8_Avg: {
-    label: "Lsugar Colour Gs8 Avg", type: 'DERIVED',
-    calculate: (data) => {
-      const product = Number(data._LsugarColourGs8_Product) || 0;
-      const qty = Number(data.l31) || 0;
-      if (qty === 0) return 0;
-      return Number((product / qty).toFixed(2));
-    },
+    label: 'L-31 Sugar Colour GS-8 (Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._LsugarColourGs8_Product),
+        toFiniteNumber(data.l31),
+        2,
+      ),
   },
-
   LsugarReflectance_Avg: {
-    label: "Lsugar Reflectance Avg", type: 'DERIVED',
-    calculate: (data) => {
-      const product = Number(data._LsugarReflectance_Product) || 0;
-      const qty = Number(data.l31) || 0;
-      if (qty === 0) return 0;
-      return Number((product / qty).toFixed(2));
-    },
+    label: 'L-31 Sugar Reflectance (Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._LsugarReflectance_Product),
+        toFiniteNumber(data.l31),
+        2,
+      ),
   },
-
   Lmoisture_Avg: {
-    label: "Lmoisture Avg", type: 'DERIVED',
-    calculate: (data) => {
-      const product = Number(data._Lmoisture_Product) || 0;
-      const qty = Number(data.l31) || 0;
-      if (qty === 0) return 0;
-      return Number((product / qty).toFixed(4)); // Moisture usually needs more decimal places
-    },
+    label: 'L-31 Sugar Moisture (Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._Lmoisture_Product),
+        toFiniteNumber(data.l31),
+        4,
+      ),
   },
-
   llBoldColour_Avg: {
-    label: "Ll Bold Colour Avg", type: 'DERIVED',
-    calculate: (data) => {
-      const product = Number(data._llBoldColour_Product) || 0;
-      const qty = Number(data.llBold) || 0;
-      if (qty === 0) return 0;
-      return Number((product / qty).toFixed(2));
-    },
+    label: 'LL Bold Sugar Colour (Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._llBoldColour_Product),
+        toFiniteNumber(data.llBold),
+        2,
+      ),
   },
-
   L30sugarColourGs10_Avg: {
-    label: "L30sugar Colour Gs10 Avg", type: 'DERIVED',
-    calculate: (data) => {
-      const product = Number(data._L30sugarColourGs10_Product) || 0;
-      const qty = Number(data.l30) || 0;
-      if (qty === 0) return 0;
-      return Number((product / qty).toFixed(2));
-    },
+    label: 'L-30 Sugar Colour GS-10 (Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._L30sugarColourGs10_Product),
+        toFiniteNumber(data.l30),
+        2,
+      ),
   },
 };

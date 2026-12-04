@@ -1,17 +1,78 @@
 import { FormulaDefinition } from '../types';
+import { safeDivide, toFiniteNumber } from '../utils';
 
 export const utilityFormulas: Record<string, FormulaDefinition> = {
-  powerGeneration: { label: "Power Generation", type: 'ADDITIVE', calculate: (data) => Number(data.powerGeneration) || 0 },
-  powerExport: { label: "Power Export", type: 'ADDITIVE', calculate: (data) => Number(data.powerExport) || 0 },
-  powerImport: { label: "Power Import", type: 'ADDITIVE', calculate: (data) => Number(data.powerImport) || 0 },
-  powerConsumption: { label: "Power Consumption", type: 'ADDITIVE', calculate: (data) => Number(data.powerConsumption) || 0 },
-  
-  rawWaterConsumption: { label: "Raw Water Consumption", type: 'ADDITIVE', calculate: (data) => Number(data.rawWaterConsumption) || 0 },
-  treatedWaterDischarge: { label: "Treated Water Discharge", type: 'ADDITIVE', calculate: (data) => Number(data.treatedWaterDischarge) || 0 },
-  treatedWaterRecycled: { label: "Treated Water Recycled", type: 'ADDITIVE', calculate: (data) => Number(data.treatedWaterRecycled) || 0 },
-  dmWaterConsumption: { label: "Dm Water Consumption", type: 'ADDITIVE', calculate: (data) => Number(data.dmWaterConsumption) || 0 },
-  steamGeneration: { label: "Steam Generation", type: 'ADDITIVE', calculate: (data) => Number(data.steamGeneration) || 0 },
-  steamFuelRatio: { label: "Steam Fuel Ratio", type: 'ADDITIVE', calculate: (data) => Number(data.steamFuelRatio) || 0 },
-  PowerHouseSteamConsumption: { label: "Power House Steam Consumption", type: 'ADDITIVE', calculate: (data) => Number(data.PowerHouseSteamConsumption) || 0 },
-  boilingHouseSteamConsumption: { label: "Boiling House Steam Consumption", type: 'ADDITIVE', calculate: (data) => Number(data.boilingHouseSteamConsumption) || 0 },
+  powerGeneration: {
+    label: 'Power Generation',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.powerGeneration),
+  },
+  powerExport: {
+    label: 'Power Export',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.powerExport),
+  },
+  powerImport: {
+    label: 'Power Import',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.powerImport),
+  },
+  powerConsumption: {
+    label: 'Power Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.powerConsumption),
+  },
+
+  rawWaterConsumption: {
+    label: 'Raw Water Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.rawWaterConsumption),
+  },
+  treatedWaterDischarge: {
+    label: 'Treated Water Discharge',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.treatedWaterDischarge),
+  },
+  treatedWaterRecycled: {
+    label: 'Treated Water Recycled',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.treatedWaterRecycled),
+  },
+  dmWaterConsumption: {
+    label: 'DM Water Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.dmWaterConsumption),
+  },
+  steamGeneration: {
+    label: 'Steam Generation',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.steamGeneration),
+  },
+  _steamFuelRatio_Product: {
+    label: 'Steam Fuel Ratio Weighted Product',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) =>
+      toFiniteNumber(data.steamFuelRatio) * toFiniteNumber(data.steamGeneration),
+  },
+  steamFuelRatio_Avg: {
+    label: 'Steam to Fuel Ratio (% Avg)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data._steamFuelRatio_Product),
+        toFiniteNumber(data.steamGeneration),
+        2,
+      ),
+  },
+  powerHouseSteamConsumption: {
+    label: 'Power House Steam Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.powerHouseSteamConsumption),
+  },
+  boilingHouseSteamConsumption: {
+    label: 'Boiling House Steam Consumption',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.boilingHouseSteamConsumption),
+  },
 };

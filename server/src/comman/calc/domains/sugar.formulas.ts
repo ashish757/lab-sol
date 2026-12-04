@@ -1,42 +1,104 @@
 import { FormulaDefinition } from '../types';
+import { toFiniteNumber } from '../utils';
 
 export const sugarProductionFormulas: Record<string, FormulaDefinition> = {
   // --- Raw Data Pass-Throughs (Additive) ---
-  l31: { label: "L31", type: 'ADDITIVE', calculate: (data) => Number(data.l31) || 0 },
-  m31: { label: "M31", type: 'ADDITIVE', calculate: (data) => Number(data.m31) || 0 },
-  s31: { label: "S31", type: 'ADDITIVE', calculate: (data) => Number(data.s31) || 0 },
-  l30: { label: "L30", type: 'ADDITIVE', calculate: (data) => Number(data.l30) || 0 },
-  m30: { label: "M30", type: 'ADDITIVE', calculate: (data) => Number(data.m30) || 0 },
-  s30: { label: "S30", type: 'ADDITIVE', calculate: (data) => Number(data.s30) || 0 },
-  sSs31Export: { label: "S Ss31Export", type: 'ADDITIVE', calculate: (data) => Number(data.sSs31Export) || 0 },
-  rawSugar: { label: "Raw Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.rawSugar) || 0 },
-  llBold: { label: "Ll Bold", type: 'ADDITIVE', calculate: (data) => Number(data.llBold) || 0 },
-  brownSugar: { label: "Brown Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.brownSugar) || 0 },
-  ScrapingSugar: { label: "Scraping Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.ScrapingSugar) || 0 },
+  l31: {
+    label: 'L-31 Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.l31),
+  },
+  m31: {
+    label: 'M-31 Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.m31),
+  },
+  s31: {
+    label: 'S-31 Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.s31),
+  },
+  l30: {
+    label: 'L-30 Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.l30),
+  },
+  m30: {
+    label: 'M-30 Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.m30),
+  },
+  s30: {
+    label: 'S-30 Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.s30),
+  },
+  sSs31Export: {
+    label: 'S/SS-31 Export Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.sSs31Export),
+  },
+  rawSugar: {
+    label: 'Raw Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.rawSugar),
+  },
+  llBold: {
+    label: 'LL Bold Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.llBold),
+  },
+  brownSugar: {
+    label: 'Brown Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.brownSugar),
+  },
+  scrapingSugar: {
+    label: 'Scraping Sugar Bagged',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.scrapingSugar),
+  },
 
   // --- Calculated Total ---
   totalSugarBagged: {
-    label: "Total Sugar Bagged", type: 'ADDITIVE',
+    label: 'Total Sugar Bagged',
+    type: 'ADDITIVE',
     calculate: (data) => {
       return (
-        (Number(data.l31) || 0) +
-        (Number(data.m31) || 0) +
-        (Number(data.s31) || 0) +
-        (Number(data.l30) || 0) +
-        (Number(data.m30) || 0) +
-        (Number(data.s30) || 0) +
-        (Number(data.sSs31Export) || 0) +
-        (Number(data.rawSugar) || 0) +
-        (Number(data.llBold) || 0) +
-        (Number(data.brownSugar) || 0) +
-        (Number(data.ScrapingSugar) || 0)
+        toFiniteNumber(data.l31) +
+        toFiniteNumber(data.m31) +
+        toFiniteNumber(data.s31) +
+        toFiniteNumber(data.l30) +
+        toFiniteNumber(data.m30) +
+        toFiniteNumber(data.s30) +
+        toFiniteNumber(data.sSs31Export) +
+        toFiniteNumber(data.rawSugar) +
+        toFiniteNumber(data.llBold) +
+        toFiniteNumber(data.brownSugar) +
+        toFiniteNumber(data.scrapingSugar)
       );
     },
   },
 
   // --- Sugar Reprocess Pass-Throughs ---
-  RemaltingWhiteSugar: { label: "Remalting White Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.RemaltingWhiteSugar) || 0 },
-  reprocessBrownSugar: { label: "Reprocess Brown Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.reprocessBrownSugar) || 0 },
-  reprocessRawSugar: { label: "Reprocess Raw Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.reprocessRawSugar) || 0 },
-  reprocessScrapSugar: { label: "Reprocess Scrap Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.reprocessScrapSugar) || 0 },
+  remaltingWhiteSugar: {
+    label: 'Remalting White Sugar',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.remaltingWhiteSugar),
+  },
+  reprocessBrownSugar: {
+    label: 'Reprocess Brown Sugar',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.reprocessBrownSugar),
+  },
+  reprocessRawSugar: {
+    label: 'Reprocess Raw Sugar',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.reprocessRawSugar),
+  },
+  reprocessScrapSugar: {
+    label: 'Reprocess Scraping Sugar',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.reprocessScrapSugar),
+  },
 };

@@ -1,55 +1,158 @@
 import { FormulaDefinition } from '../types';
+import {
+  parseDurationToHours,
+  safeDivide,
+  toFiniteNumber,
+} from '../utils';
 
 export const massecuitesAndStoppagesFormulas: Record<string, FormulaDefinition> = {
   // --- Massecuites Pass-Throughs ---
-  aMassecuite: { label: "A Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.aMassecuite) || 0 },
-  a1Massecuite: { label: "A1Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.a1Massecuite) || 0 },
-  bMassecuite: { label: "B Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.bMassecuite) || 0 },
-  b1Massecuite: { label: "B1Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.b1Massecuite) || 0 },
-  cMassecuite: { label: "C Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.cMassecuite) || 0 },
-  c1Massecuite: { label: "C1Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.c1Massecuite) || 0 },
-  r1Massecuite: { label: "R1Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.r1Massecuite) || 0 },
-  r2Massecuite: { label: "R2Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.r2Massecuite) || 0 },
-  r3Massecuite: { label: "R3Massecuite", type: 'ADDITIVE', calculate: (data) => Number(data.r3Massecuite) || 0 },
+  aMassecuite: {
+    label: 'A Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.aMassecuite),
+  },
+  a1Massecuite: {
+    label: 'A-1 Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.a1Massecuite),
+  },
+  bMassecuite: {
+    label: 'B Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.bMassecuite),
+  },
+  b1Massecuite: {
+    label: 'B-1 Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.b1Massecuite),
+  },
+  cMassecuite: {
+    label: 'C Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.cMassecuite),
+  },
+  c1Massecuite: {
+    label: 'C-1 Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.c1Massecuite),
+  },
+  r1Massecuite: {
+    label: 'R-1 Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.r1Massecuite),
+  },
+  r2Massecuite: {
+    label: 'R-2 Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.r2Massecuite),
+  },
+  r3Massecuite: {
+    label: 'R-3 Massecuite',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.r3Massecuite),
+  },
 
   totalMassecuite: {
-    label: "Total Massecuite", type: 'ADDITIVE',
+    label: 'Total Massecuite',
+    type: 'ADDITIVE',
     calculate: (data) => {
       return (
-        (Number(data.aMassecuite) || 0) +
-        (Number(data.a1Massecuite) || 0) +
-        (Number(data.bMassecuite) || 0) +
-        (Number(data.b1Massecuite) || 0) +
-        (Number(data.cMassecuite) || 0) +
-        (Number(data.c1Massecuite) || 0) +
-        (Number(data.r1Massecuite) || 0) +
-        (Number(data.r2Massecuite) || 0) +
-        (Number(data.r3Massecuite) || 0)
+        toFiniteNumber(data.aMassecuite) +
+        toFiniteNumber(data.a1Massecuite) +
+        toFiniteNumber(data.bMassecuite) +
+        toFiniteNumber(data.b1Massecuite) +
+        toFiniteNumber(data.cMassecuite) +
+        toFiniteNumber(data.c1Massecuite) +
+        toFiniteNumber(data.r1Massecuite) +
+        toFiniteNumber(data.r2Massecuite) +
+        toFiniteNumber(data.r3Massecuite)
       );
     },
   },
 
-  // --- Stoppages Pass-Throughs ---
-  stopNoCane: { label: "Stop No Cane", type: 'ADDITIVE', calculate: (data) => Number(data.stopNoCane) || 0 },
-  stopMechanical: { label: "Stop Mechanical", type: 'ADDITIVE', calculate: (data) => Number(data.stopMechanical) || 0 },
-  stopElectrical: { label: "Stop Electrical", type: 'ADDITIVE', calculate: (data) => Number(data.stopElectrical) || 0 },
-  stopInstrumentation: { label: "Stop Instrumentation", type: 'ADDITIVE', calculate: (data) => Number(data.stopInstrumentation) || 0 },
-  stopProcess: { label: "Stop Process", type: 'ADDITIVE', calculate: (data) => Number(data.stopProcess) || 0 },
-  stopGenCleaning: { label: "Stop Gen Cleaning", type: 'ADDITIVE', calculate: (data) => Number(data.stopGenCleaning) || 0 },
-  stopMiscellaneous: { label: "Stop Miscellaneous", type: 'ADDITIVE', calculate: (data) => Number(data.stopMiscellaneous) || 0 },
+  // --- Operating Hours & Stoppages (Hours) ---
+  dayAvailableHours: {
+    label: 'Available Hours',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      Math.max(0, 24 - parseDurationToHours(data.dayUnavaliableHours)),
+  },
+  stopNoCane: {
+    label: 'Stoppage - No Cane (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopNoCane),
+  },
+  stopMechanical: {
+    label: 'Stoppage - Mechanical (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopMechanical),
+  },
+  stopElectrical: {
+    label: 'Stoppage - Electrical (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopElectrical),
+  },
+  stopInstrumentation: {
+    label: 'Stoppage - Instrumentation (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopInstrumentation),
+  },
+  stopProcess: {
+    label: 'Stoppage - Process (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopProcess),
+  },
+  stopProcessMech: {
+    label: 'Stoppage - Process Mechanical (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopProcessMech),
+  },
+  stopGenCleaning: {
+    label: 'Stoppage - General Cleaning (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopGenCleaning),
+  },
+  stopMiscellaneous: {
+    label: 'Stoppage - Miscellaneous (Hrs)',
+    type: 'ADDITIVE',
+    calculate: (data) => parseDurationToHours(data.stopMiscellaneous),
+  },
 
   totalHoursLost: {
-    label: "Total Hours Lost", type: 'ADDITIVE',
+    label: 'Total Stoppage Hours Lost',
+    type: 'ADDITIVE',
     calculate: (data) => {
       return (
-        (Number(data.stopNoCane) || 0) +
-        (Number(data.stopMechanical) || 0) +
-        (Number(data.stopElectrical) || 0) +
-        (Number(data.stopInstrumentation) || 0) +
-        (Number(data.stopProcess) || 0) +
-        (Number(data.stopGenCleaning) || 0) +
-        (Number(data.stopMiscellaneous) || 0)
+        toFiniteNumber(data.stopNoCane) +
+        toFiniteNumber(data.stopMechanical) +
+        toFiniteNumber(data.stopElectrical) +
+        toFiniteNumber(data.stopInstrumentation) +
+        toFiniteNumber(data.stopProcess) +
+        toFiniteNumber(data.stopProcessMech) +
+        toFiniteNumber(data.stopGenCleaning) +
+        toFiniteNumber(data.stopMiscellaneous)
       );
     },
+  },
+  hoursWorked: {
+    label: 'Crushing Hours Worked',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      Math.max(
+        0,
+        toFiniteNumber(data.dayAvailableHours) -
+          toFiniteNumber(data.totalHoursLost),
+      ),
+  },
+  hoursLostPercentAvailable: {
+    label: 'Hours Lost (% Available)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.totalHoursLost) * 100,
+        toFiniteNumber(data.dayAvailableHours),
+        2,
+      ),
   },
 };

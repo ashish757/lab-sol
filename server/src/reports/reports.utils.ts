@@ -68,16 +68,12 @@ export function populateRow(
 
     if (typeof brixVal === 'object' && brixVal !== null && 'onDate' in brixVal) {
       setBrixPolCell(2, brixVal.onDate); // B: Brix onDate
-      setBrixPolCell(4, brixVal.toMonth); // D: Brix toMonth
-      setBrixPolCell(6, brixVal.toDate); // F: Brix toDate
     } else {
       setBrixPolCell(2, brixVal);
     }
 
     if (typeof polVal === 'object' && polVal !== null && 'onDate' in polVal) {
       setBrixPolCell(3, polVal.onDate); // C: Pol onDate
-      setBrixPolCell(5, polVal.toMonth); // E: Pol toMonth
-      setBrixPolCell(7, polVal.toDate); // G: Pol toDate
     } else {
       setBrixPolCell(3, polVal);
     }

@@ -1,120 +1,861 @@
 import { FormulaDefinition } from '../types';
+import {
+  computeMolassesRecovered,
+  computePurity,
+  computeSugarRecovered,
+  safeDivide,
+  toFiniteNumber,
+} from '../utils';
 
 export const extraAddedFormulas: Record<string, FormulaDefinition> = {
-  exhaustCondensateReturn: { label: "Exhaust Condensate Return", type: 'ADDITIVE', calculate: (data) => Number(data.exhaustCondensateReturn) || 0 },
-  steamFuelRatio: { label: "Steam Fuel Ratio", type: 'ADDITIVE', calculate: (data) => Number(data.steamFuelRatio) || 0 },
-  PolInSugar: { label: "Pol In Sugar", type: 'DERIVED', calculate: (data) => (Number(data.EstimatedRecovery)*Number(data.PolPercentSugar))/100 || 0 },
-  EstimatedRecovery: { label: "Estimated Recovery", type: 'DERIVED', calculate: (data) => (Number(data.RecoveryCalc)/Number(data.totalCaneCrushed))*100 || 0 },
-  UndilatedJuiceInBagassePcFibre: { label: "Undilated Juice In Bagasse Pc Fibre", type: 'ADDITIVE', calculate: (data) => (Number(data.BrixPercentBagasse)*10000)/(Number(data.primaryJuiceBrix)*Number(data.FiberPercentBagasse)) || 0 },
-  CrushRateInclStoppages: { label: "Crush Rate Incl Stoppages", type: 'ADDITIVE', calculate: (data) => Number(data.totalCaneCrushed) || 0 },
-  CrushRateExclStoppages: { label: "Crush Rate Excl Stoppages", type: 'DERIVED', calculate: (data) => Number(data.totalCaneCrushed)*Number(data.DayAvailableHrs)/Number(data.HoursWorked) || 0 },
-  EquivalentCaneSypDiversion: { label: "Equivalent Cane Syp Diversion", type: 'DERIVED', calculate: (data) => Number(data.totalCaneCrushed)*Number(data.DivertedSyrupPerCane) / Number(data.TotalSyrupPerCane) || 0 },
-  molassesSentOutPerCane: { label: "Molasses Sent Out Per Cane", type: 'DERIVED', calculate: (data) => Number(data.molassesSentOut)*100/Number(data.totalCaneCrushed) || 0 },
-  imbibitionPercentFiber: { label: "Imbibition Percent Fiber", type: 'DERIVED', calculate: (data) => Number(data.ImbibitionPercentCane)*100/Number(data.FiberPercentCane) || 0 },
-  grossMixedJuicePerCane: { label: "Gross Mixed Juice Per Cane", type: 'DERIVED', calculate: (data) => Number(data.grossMixedJuiceCalc)*100/Number(data.totalCaneCrushed) || 0 },
-  DMF: { label: "DMF", type: 'DERIVED', calculate: (data) => Number(data.NetMixedJuicePerCane) - Number(data.imbibitionPercentCane) || 0 },
-  BaggingRecovery: { label: "Bagging Recovery", type: 'DERIVED', calculate: (data) => Number(data.totalSugarBagged)*100/Number(data.totalCaneCrushed) || 0 },
-  NormalisedRecovery: { label: "Normalised Recovery", type: 'DERIVED', calculate: (data) => 0 },
-  AvailableSugarProcess: { label: "Available Sugar Process", type: 'DERIVED', calculate: (data) => (Number(data.totalCaneCrushed)*Number(data.EstimatedRecovery)/100) - Number(data.totalSugarBagged) + Number(data.SugarRecovered) || 0 },
-  AvailableMolassesProcess: { label: "Available Molasses Process", type: 'DERIVED', calculate: (data) => (Number(data.totalCaneCrushed)*Number(data.EstimatedFinalMolasses)/100) - Number(data.molassesSentOut) + Number(data.MolassesRecovered) || 0 },
-  l31Per: { label: "L31Per", type: 'DERIVED', calculate: (data) => Number(data.l31)*100/Number(data.totalSugarBagged) || 0 },
-  m31Per: { label: "M31Per", type: 'DERIVED', calculate: (data) => Number(data.m31)*100/Number(data.totalSugarBagged) || 0 },
-  s31Per: { label: "S31Per", type: 'DERIVED', calculate: (data) => Number(data.s31)*100/Number(data.totalSugarBagged) || 0 },
-  l30Per: { label: "L30Per", type: 'DERIVED', calculate: (data) => Number(data.l30)*100/Number(data.totalSugarBagged) || 0 },
-  m30Per: { label: "M30Per", type: 'DERIVED', calculate: (data) => Number(data.m30)*100/Number(data.totalSugarBagged) || 0 },
-  s30Per: { label: "S30Per", type: 'DERIVED', calculate: (data) => Number(data.s30)*100/Number(data.totalSugarBagged) || 0 },
-  sSs31ExportPer: { label: "S Ss31Export Per", type: 'DERIVED', calculate: (data) => Number(data.sSs31Export)*100/Number(data.totalSugarBagged) || 0 },
-  rawSugarPer: { label: "Raw Sugar Per", type: 'DERIVED', calculate: (data) => Number(data.rawSugar)*100/Number(data.totalSugarBagged) || 0 },
-  llBoldPer: { label: "Ll Bold Per", type: 'DERIVED', calculate: (data) => Number(data.llBold)*100/Number(data.totalSugarBagged) || 0 },
-  brownSugarPer: { label: "Brown Sugar Per", type: 'DERIVED', calculate: (data) => Number(data.brownSugar)*100/Number(data.totalSugarBagged) || 0 },
-  ScrapingSugarPer: { label: "Scraping Sugar Per", type: 'DERIVED', calculate: (data) => Number(data.ScrapingSugar)*100/Number(data.totalSugarBagged) || 0 },
-  totalSugarBaggedPer: { label: "Total Sugar Bagged Per", type: 'DERIVED', calculate: (data) => Number(data.totalSugarBagged)*100/Number(data.totalSugarBagged) || 0 },
-  SugarRecoveredWhiteSugarRemalting: { label: "Sugar Recovered White Sugar Remalting", type: 'ADDITIVE', calculate: (data) => (Number(data.RemaltingWhiteSugar)*Number(data.RemaltingWhiteSugarPol)/100)*((100*(Number(data.RemaltingWhiteSugarPol)*100/Number(data.RemaltingWhiteSugarBrix))-Number(data.finalMolassesPty))/((Number(data.RemaltingWhiteSugarPol)*100/Number(data.RemaltingWhiteSugarBrix))*(100-Number(data.finalMolassesPty)))) || 0 },
-  MolassesRecoveredWhiteSugarRemalting: { label: "Molasses Recovered White Sugar Remalting", type: 'ADDITIVE', calculate: (data) => Number(data.RemaltingWhiteSugar)*(Number(data.RemaltingWhiteSugarBrix)-Number(data.RemaltingWhiteSugarPol))/(Number(data.finalMolassesBrix)-Number(data.finalMolassesPol)) || 0 },
-  SugarRecoveredReprocessBrownSugar: { label: "Sugar Recovered Reprocess Brown Sugar", type: 'ADDITIVE', calculate: (data) => (Number(data.reprocessBrownSugar)*Number(data.reprocessBrownSugarPol)/100)*((100*(Number(data.reprocessBrownSugarPol)*100/Number(data.reprocessBrownSugarBrix))-Number(data.finalMolassesPty))/((Number(data.reprocessBrownSugarPol)*100/Number(data.reprocessBrownSugarBrix))*(100-Number(data.finalMolassesPty)))) || 0 },
-  MolassesReprocessBrownSugar: { label: "Molasses Reprocess Brown Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.reprocessBrownSugar)*(Number(data.reprocessBrownSugarBrix)-Number(data.reprocessBrownSugarPol))/(Number(data.finalMolassesBrix)-Number(data.finalMolassesPol)) || 0 },
-  SugarRecoveredReprocessRawSugar: { label: "Sugar Recovered Reprocess Raw Sugar", type: 'ADDITIVE', calculate: (data) => (Number(data.reprocessRawSugar)*Number(data.reprocessRawSugarPol)/100)*((100*(Number(data.reprocessRawSugarPol)*100/Number(data.reprocessRawSugarBrix))-Number(data.finalMolassesPty))/((Number(data.reprocessRawSugarPol)*100/Number(data.reprocessRawSugarBrix))*(100-Number(data.finalMolassesPty)))) || 0 },
-  MolassesRecoveredReprocessRawSugar: { label: "Molasses Recovered Reprocess Raw Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.reprocessRawSugar)*(Number(data.reprocessRawSugarBrix)-Number(data.reprocessRawSugarPol))/(Number(data.finalMolassesBrix)-Number(data.finalMolassesPol)) || 0 },
-  SugarRecoveredReprocessScrapSugar: { label: "Sugar Recovered Reprocess Scrap Sugar", type: 'ADDITIVE', calculate: (data) => (Number(data.reprocessScrapSugar)*Number(data.ReproceScrapingSugarPol)/100)*((100*(Number(data.ReproceScrapingSugarPol)*100/Number(data.ReproceScrapingSugarBrix))-Number(data.finalMolassesPty))/((Number(data.ReproceScrapingSugarPol)*100/Number(data.ReproceScrapingSugarBrix))*(100-Number(data.finalMolassesPty)))) || 0 },
-  MolassesRecoveredReprocessScrapSugar: { label: "Molasses Recovered Reprocess Scrap Sugar", type: 'ADDITIVE', calculate: (data) => Number(data.reprocessScrapSugar)*(Number(data.ReproceScrapingSugarBrix)-Number(data.ReproceScrapingSugarPol))/(Number(data.finalMolassesBrix)-Number(data.finalMolassesPol)) || 0 },
-  SugarRecovered: { label: "Sugar Recovered", type: 'ADDITIVE', calculate: (data) => Number(data.SugarRecoveredWhiteSugarRemalting) + Number(data.SugarRecoveredReprocessBrownSugar) + Number(data.SugarRecoveredReprocessRawSugar) + Number(data.SugarRecoveredReprocessScrapSugar) || 0 },
-  MolassesRecovered: { label: "Molasses Recovered", type: 'ADDITIVE', calculate: (data) => Number(data.MolassesRecoveredWhiteSugarRemalting) + Number(data.MolassesReprocessBrownSugar) + Number(data.MolassesRecoveredReprocessRawSugar) + Number(data.MolassesRecoveredReprocessScrapSugar) || 0 },
-  limePerCane: { label: "Lime Per Cane", type: 'DERIVED', calculate: (data) => Number(data.lime)*100/Number(data.totalCaneCrushed) || 0 },
-  sulphurPerCane: { label: "Sulphur Per Cane", type: 'DERIVED', calculate: (data) => Number(data.sulphur)*100/Number(data.totalCaneCrushed) || 0 },
-  ppBagsPerCane: { label: "Pp Bags Per Cane", type: 'DERIVED', calculate: (data) => Number(data.ppBags)*100/(Number(data.totalSugarBagged)*2) || 0 },
-  millSanitationChemicalsPerCane: { label: "Mill Sanitation Chemicals Per Cane", type: 'DERIVED', calculate: (data) => Number(data.millSanitationChemicals)/Number(data.totalCaneCrushed) || 0 },
-  lubricantsPerCane: { label: "Lubricants Per Cane", type: 'DERIVED', calculate: (data) => Number(data.lubricants)/Number(data.totalCaneCrushed) || 0 },
-  greasePerCane: { label: "Grease Per Cane", type: 'DERIVED', calculate: (data) => Number(data.grease)/Number(data.totalCaneCrushed) || 0 },
-  phosphoricAcidPerCane: { label: "Phosphoric Acid Per Cane", type: 'DERIVED', calculate: (data) => Number(data.phosphoricAcid)/Number(data.totalCaneCrushed) || 0 },
-  colourPrecipitantPerCane: { label: "Colour Precipitant Per Cane", type: 'DERIVED', calculate: (data) => Number(data.colourPrecipitant)/Number(data.totalCaneCrushed) || 0 },
-  aMassecuitePerCane: { label: "A Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.aMassecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  a1MassecuitePerCane: { label: "A1Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.a1Massecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  bMassecuitePerCane: { label: "B Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.bMassecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  b1MassecuitePerCane: { label: "B1Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.b1Massecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  cMassecuitePerCane: { label: "C Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.cMassecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  c1MassecuitePerCane: { label: "C1Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.c1Massecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  r1MassecuitePerCane: { label: "R1Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.r1Massecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  r2MassecuitePerCane: { label: "R2Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.r2Massecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  r3MassecuitePerCane: { label: "R3Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.r3Massecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  totalMassecuitePerCane: { label: "Total Massecuite Per Cane", type: 'DERIVED', calculate: (data) => Number(data.totalMassecuite)*100/Number(data.totalCaneCrushed) || 0 },
-  PowerGenPerTonCane: { label: "Power Gen Per Ton Cane", type: 'DERIVED', calculate: (data) => Number(data.powerGeneration)/(Number(data.totalCaneCrushed)/10) || 0 },
-  PowerExportPerTonCane: { label: "Power Export Per Ton Cane", type: 'DERIVED', calculate: (data) => Number(data.powerExport)/(Number(data.totalCaneCrushed)/10) || 0 },
-  powerImportPerToneCane: { label: "Power Import Per Tone Cane", type: 'DERIVED', calculate: (data) => Number(data.powerImport)/(Number(data.totalCaneCrushed)/10) || 0 },
-  PowerConsumptionPerTonCane: { label: "Power Consumption Per Ton Cane", type: 'DERIVED', calculate: (data) => Number(data.powerConsumption)/(Number(data.totalCaneCrushed)/10) || 0 },
-  boilingHouseSteamConsumptionPerCane: { label: "Boiling House Steam Consumption Per Cane", type: 'DERIVED', calculate: (data) => Number(data.boilingHouseSteamConsumption)*100/(Number(data.totalCaneCrushed)/10) || 0 },
-  DMWaterConsumptionPerSteam: { label: "DMWater Consumption Per Steam", type: 'DERIVED', calculate: (data) => Number(data.dmWaterConsumption)*100/Number(data.steamGeneration) || 0 },
-  CapacityUtilization: { label: "Capacity Utilization", type: 'DERIVED', calculate: (data) => Number(data.totalCaneCrushed)*100/Number(data.PlantCrushingCapacity) || 0 },
-  BagasseConsumptionBoiler: { label: "Bagasse Consumption Boiler", type: 'DERIVED', calculate: (data) => Number(data.steamGeneration)*10/Number(data.steamFuelRatio) || 0 },
-  BagasseConsumptionRVF: { label: "Bagasse Consumption RVF", type: 'DERIVED', calculate: (data) => Number(data.totalCaneCrushed)*0.8/100 || 0 },
-  TotalBagasseConsumption: { label: "Total Bagasse Consumption", type: 'ADDITIVE', calculate: (data) => Number(data.BagasseConsumptionBoiler) + Number(data.BagasseConsumptionRVF) || 0 },
-  BagasseSavingCalc: { label: "Bagasse Saving Calc", type: 'ADDITIVE', calculate: (data) => Number(data.BagasseCalc) - Number(data.TotalBagasseConsumption) || 0 },
-  BagasseSavingPerCane: { label: "Bagasse Saving Per Cane", type: 'DERIVED', calculate: (data) => Number(data.BagasseSavingCalc)*100/Number(data.totalCaneCrushed) || 0 },
-  ExhaustCondensateReturnPerSteam: { label: "Exhaust Condensate Return Per Steam", type: 'DERIVED', calculate: (data) => Number(data.exhaustCondensateReturn)*100 / Number(data.boilingHouseSteamConsumption) || 0 },
-  WaterVacuumFilterPerCane: { label: "Water Vacuum Filter Per Cane", type: 'DERIVED', calculate: (data) => Number(data.WaterVacuumFilter)*10*100/Number(data.totalCaneCrushed) || 0 },
-  WaterPanA_RefPerCane: { label: "Water Pan A Ref Per Cane", type: 'DERIVED', calculate: (data) => Number(data.WaterPanA_Ref)*10*100/Number(data.totalCaneCrushed) || 0 },
-  WaterPanB_CPerCane: { label: "Water Pan B CPer Cane", type: 'DERIVED', calculate: (data) => Number(data.WaterPanB_C)*10*100/Number(data.totalCaneCrushed) || 0 },
+  exhaustCondensateReturn: {
+    label: 'Exhaust Condensate Return',
+    type: 'ADDITIVE',
+    calculate: (data) => toFiniteNumber(data.exhaustCondensateReturn),
+  },
+  PolInSugar: {
+    label: 'Pol in Sugar (% Cane - Estimated)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          (toFiniteNumber(data.EstimatedRecovery) *
+            toFiniteNumber(data.polPercentSugar_Avg)) /
+          100
+        ).toFixed(2),
+      ),
+  },
+  EstimatedRecovery: {
+    label: 'Estimated Recovery (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.RecoveryCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  UndilatedJuiceInBagassePcFibre: {
+    label: 'Undiluted Juice in Bagasse (% Fibre)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.BrixPercentBagasse) * 10000,
+        toFiniteNumber(data.primaryJuiceBrix_Avg) *
+          toFiniteNumber(data.FiberPercentBagasse),
+        2,
+      ),
+  },
+  CrushRateInclStoppages: {
+    label: 'Crush Rate per 24 Hrs (Incl. Stoppages)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.caneCrushed) * 24,
+        toFiniteNumber(data.dayAvailableHours),
+        2,
+      ),
+  },
+  CrushRateExclStoppages: {
+    label: 'Crush Rate per 24 Hrs (Excl. Stoppages)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.caneCrushed) * 24,
+        toFiniteNumber(data.hoursWorked),
+        2,
+      ),
+  },
+  EquivalentCaneSypDiversion: {
+    label: 'Equivalent Cane for Syrup Diversion',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.caneCrushed) *
+          toFiniteNumber(data.DivertedSyrupPerCane),
+        toFiniteNumber(data.TotalSyrupPerCane),
+        2,
+      ),
+  },
+  molassesSentOutPerCane: {
+    label: 'Molasses Sent Out (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.molassesSentOut) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  imbibitionPercentFiber: {
+    label: 'Imbibition (% Fibre)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.imbibitionPercentCane) * 100,
+        toFiniteNumber(data.FiberPercentCane),
+        2,
+      ),
+  },
+  grossMixedJuicePerCane: {
+    label: 'Gross Mixed Juice (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.grossMixedJuiceCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  DMF: {
+    label: 'Dry Milling Factor (DMF)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.NetMixedJuicePercentCane) -
+          toFiniteNumber(data.imbibitionPercentCane)
+        ).toFixed(2),
+      ),
+  },
+  BaggingRecovery: {
+    label: 'Bagging Recovery (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.totalSugarBagged) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  NormalisedRecovery: {
+    label: 'Normalised Recovery (% Cane)',
+    type: 'DERIVED',
+    calculate: () => 0,
+  },
+  AvailableSugarProcess: {
+    label: 'Available Sugar in Process (Qtls)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          (toFiniteNumber(data.caneCrushed) *
+            toFiniteNumber(data.EstimatedRecovery)) /
+            100 -
+          toFiniteNumber(data.totalSugarBagged) +
+          toFiniteNumber(data.SugarRecovered)
+        ).toFixed(2),
+      ),
+  },
+  AvailableMolassesProcess: {
+    label: 'Available Molasses in Process (Qtls)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          (toFiniteNumber(data.caneCrushed) *
+            toFiniteNumber(data.EstimatedFinalMolasses)) /
+            100 -
+          toFiniteNumber(data.molassesSentOut) +
+          toFiniteNumber(data.MolassesRecovered)
+        ).toFixed(2),
+      ),
+  },
 
-  // --- Purity Formulas (Pol * 100 / Brix) — computed on-the-fly, not stored in DB ---
-  primaryJuicePty: { label: "Primary Juice Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.primaryJuiceBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.primaryJuicePol) || 0) * 100 / brix).toFixed(2));
-  }},
-  MixedJuicePty: { label: "Mixed Juice Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.mixedJuiceBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.mixedJuicePol) || 0) * 100 / brix).toFixed(2));
-  }},
-  lastMillJuicePty: { label: "Last Mill Juice Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.lastMillJuiceBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.lastMillJuicePol) || 0) * 100 / brix).toFixed(2));
-  }},
-  ClearJuicePty: { label: "Clear Juice Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.clearJuiceBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.clearJuicePol) || 0) * 100 / brix).toFixed(2));
-  }},
-  divertedSyrupPty: { label: "Diverted Syrup Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.divertedSyrupBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.divertedSyrupPol) || 0) * 100 / brix).toFixed(2));
-  }},
-  unsulphuredSyrupPty: { label: "Unsulphured Syrup Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.unsulphuredSyrupBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.unsulphuredSyrupPol) || 0) * 100 / brix).toFixed(2));
-  }},
-  SulphuredSyrupPty: { label: "Sulphured Syrup Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.sulphuredSyrupBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.sulphuredSyrupPol) || 0) * 100 / brix).toFixed(2));
-  }},
-  filterJuicePty: { label: "Filter Juice Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.filterJuiceBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.filterJuicePol) || 0) * 100 / brix).toFixed(2));
-  }},
-  finalMolassesPty: { label: "Final Molasses Pty", type: 'DERIVED', calculate: (data) => {
-    const brix = Number(data.finalMolassesBrix) || 0;
-    return brix === 0 ? 0 : Number(((Number(data.finalMolassesPol) || 0) * 100 / brix).toFixed(2));
-  }},
+  // --- Sugar Grade Share (%) ---
+  l31Per: {
+    label: 'L-31 Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.l31) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  m31Per: {
+    label: 'M-31 Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.m31) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  s31Per: {
+    label: 'S-31 Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.s31) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  l30Per: {
+    label: 'L-30 Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.l30) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  m30Per: {
+    label: 'M-30 Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.m30) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  s30Per: {
+    label: 'S-30 Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.s30) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  sSs31ExportPer: {
+    label: 'S/SS-31 Export Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.sSs31Export) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  rawSugarPer: {
+    label: 'Raw Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.rawSugar) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  llBoldPer: {
+    label: 'LL Bold Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.llBold) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  brownSugarPer: {
+    label: 'Brown Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.brownSugar) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  ScrapingSugarPer: {
+    label: 'Scraping Sugar Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.scrapingSugar) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
+  totalSugarBaggedPer: {
+    label: 'Total Sugar Bagged Share (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.totalSugarBagged) * 100,
+        toFiniteNumber(data.totalSugarBagged),
+        2,
+      ),
+  },
 
-  // --- Purity Drop/Rise (now correctly resolved via the purity formulas above) ---
-  PurityDropPJtoMJ: { label: "Purity Drop PJto MJ", type: 'DERIVED', calculate: (data) => Number(data.primaryJuicePty) - Number(data.MixedJuicePty) || 0 },
-  PurityRiseMJtoCJ: { label: "Purity Rise MJto CJ", type: 'DERIVED', calculate: (data) => Number(data.ClearJuicePty) - Number(data.MixedJuicePty) || 0 },
-  PurityDropCJtoSyrup: { label: "Purity Drop CJto Syrup", type: 'DERIVED', calculate: (data) => Number(data.ClearJuicePty) - Number(data.SulphuredSyrupPty) || 0 },
-  PurityDropPJtoFM: { label: "Purity Drop PJto FM", type: 'DERIVED', calculate: (data) => Number(data.primaryJuicePty) - Number(data.finalMolassesPty) || 0 },
+  // --- Sugar & Molasses Reprocessing (ADDITIVE daily quantities) ---
+  SugarRecoveredWhiteSugarRemalting: {
+    label: 'Sugar Recovered - White Sugar Remelting',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeSugarRecovered(
+        data.remaltingWhiteSugar,
+        data.remaltingWhiteSugarBrix,
+        data.remaltingWhiteSugarPol,
+        computePurity(data.finalMolassesBrix, data.finalMolassesPol),
+      ),
+  },
+  MolassesRecoveredWhiteSugarRemalting: {
+    label: 'Molasses Recovered - White Sugar Remelting',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeMolassesRecovered(
+        data.remaltingWhiteSugar,
+        data.remaltingWhiteSugarBrix,
+        data.remaltingWhiteSugarPol,
+        data.finalMolassesBrix,
+        data.finalMolassesPol,
+      ),
+  },
+  SugarRecoveredReprocessBrownSugar: {
+    label: 'Sugar Recovered - Brown Sugar Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeSugarRecovered(
+        data.reprocessBrownSugar,
+        data.reprocessBrownSugarBrix,
+        data.reprocessBrownSugarPol,
+        computePurity(data.finalMolassesBrix, data.finalMolassesPol),
+      ),
+  },
+  MolassesReprocessBrownSugar: {
+    label: 'Molasses Recovered - Brown Sugar Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeMolassesRecovered(
+        data.reprocessBrownSugar,
+        data.reprocessBrownSugarBrix,
+        data.reprocessBrownSugarPol,
+        data.finalMolassesBrix,
+        data.finalMolassesPol,
+      ),
+  },
+  SugarRecoveredReprocessRawSugar: {
+    label: 'Sugar Recovered - Raw Sugar Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeSugarRecovered(
+        data.reprocessRawSugar,
+        data.reprocessRawSugarBrix,
+        data.reprocessRawSugarPol,
+        computePurity(data.finalMolassesBrix, data.finalMolassesPol),
+      ),
+  },
+  MolassesRecoveredReprocessRawSugar: {
+    label: 'Molasses Recovered - Raw Sugar Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeMolassesRecovered(
+        data.reprocessRawSugar,
+        data.reprocessRawSugarBrix,
+        data.reprocessRawSugarPol,
+        data.finalMolassesBrix,
+        data.finalMolassesPol,
+      ),
+  },
+  SugarRecoveredReprocessScrapSugar: {
+    label: 'Sugar Recovered - Scraping Sugar Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeSugarRecovered(
+        data.reprocessScrapSugar,
+        data.reprocessScrapingSugarBrix,
+        data.reprocessScrapingSugarPol,
+        computePurity(data.finalMolassesBrix, data.finalMolassesPol),
+      ),
+  },
+  MolassesRecoveredReprocessScrapSugar: {
+    label: 'Molasses Recovered - Scraping Sugar Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      computeMolassesRecovered(
+        data.reprocessScrapSugar,
+        data.reprocessScrapingSugarBrix,
+        data.reprocessScrapingSugarPol,
+        data.finalMolassesBrix,
+        data.finalMolassesPol,
+      ),
+  },
+  SugarRecovered: {
+    label: 'Total Sugar Recovered from Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      toFiniteNumber(data.SugarRecoveredWhiteSugarRemalting) +
+      toFiniteNumber(data.SugarRecoveredReprocessBrownSugar) +
+      toFiniteNumber(data.SugarRecoveredReprocessRawSugar) +
+      toFiniteNumber(data.SugarRecoveredReprocessScrapSugar),
+  },
+  MolassesRecovered: {
+    label: 'Total Molasses Recovered from Reprocess',
+    type: 'ADDITIVE',
+    calculate: (data) =>
+      toFiniteNumber(data.MolassesRecoveredWhiteSugarRemalting) +
+      toFiniteNumber(data.MolassesReprocessBrownSugar) +
+      toFiniteNumber(data.MolassesRecoveredReprocessRawSugar) +
+      toFiniteNumber(data.MolassesRecoveredReprocessScrapSugar),
+  },
+
+  // --- Stores, Massecuite & Utility Ratios (DERIVED) ---
+  limePerCane: {
+    label: 'Lime Consumption (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.lime) * 100,
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  sulphurPerCane: {
+    label: 'Sulphur Consumption (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.sulphur) * 100,
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  ppBagsPerCane: {
+    label: 'PP Bags Usage (% Sugar Bagged)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.ppBags) * 100,
+        toFiniteNumber(data.totalSugarBagged) * 2,
+        2,
+      ),
+  },
+  millSanitationChemicalsPerCane: {
+    label: 'Mill Sanitation Chemicals per Qtl Cane',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.millSanitationChemicals),
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  lubricantsPerCane: {
+    label: 'Lubricants per Qtl Cane',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.lubricants),
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  greasePerCane: {
+    label: 'Grease per Qtl Cane',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.grease),
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  phosphoricAcidPerCane: {
+    label: 'Phosphoric Acid per Qtl Cane',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.phosphoricAcid),
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  colourPrecipitantPerCane: {
+    label: 'Colour Precipitant per Qtl Cane',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.colourPrecipitant),
+        toFiniteNumber(data.caneCrushed),
+        4,
+      ),
+  },
+  aMassecuitePerCane: {
+    label: 'A Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.aMassecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  a1MassecuitePerCane: {
+    label: 'A-1 Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.a1Massecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  bMassecuitePerCane: {
+    label: 'B Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.bMassecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  b1MassecuitePerCane: {
+    label: 'B-1 Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.b1Massecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  cMassecuitePerCane: {
+    label: 'C Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.cMassecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  c1MassecuitePerCane: {
+    label: 'C-1 Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.c1Massecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  r1MassecuitePerCane: {
+    label: 'R-1 Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.r1Massecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  r2MassecuitePerCane: {
+    label: 'R-2 Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.r2Massecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  r3MassecuitePerCane: {
+    label: 'R-3 Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.r3Massecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  totalMassecuitePerCane: {
+    label: 'Total Massecuite (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.totalMassecuite) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  PowerGenPerTonCane: {
+    label: 'Power Generation per Ton Cane (KWH/MT)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.powerGeneration),
+        toFiniteNumber(data.caneCrushed) / 10,
+        2,
+      ),
+  },
+  PowerExportPerTonCane: {
+    label: 'Power Export per Ton Cane (KWH/MT)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.powerExport),
+        toFiniteNumber(data.caneCrushed) / 10,
+        2,
+      ),
+  },
+  powerImportPerToneCane: {
+    label: 'Power Import per Ton Cane (KWH/MT)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.powerImport),
+        toFiniteNumber(data.caneCrushed) / 10,
+        2,
+      ),
+  },
+  PowerConsumptionPerTonCane: {
+    label: 'Power Consumption per Ton Cane (KWH/MT)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.powerConsumption),
+        toFiniteNumber(data.caneCrushed) / 10,
+        2,
+      ),
+  },
+  boilingHouseSteamConsumptionPerCane: {
+    label: 'Boiling House Steam (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.boilingHouseSteamConsumption) * 100,
+        toFiniteNumber(data.caneCrushed) / 10,
+        2,
+      ),
+  },
+  DMWaterConsumptionPerSteam: {
+    label: 'DM Water Consumption (% Steam)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.dmWaterConsumption) * 100,
+        toFiniteNumber(data.steamGeneration),
+        2,
+      ),
+  },
+  CapacityUtilization: {
+    label: 'Capacity Utilization (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.caneCrushed) * 100,
+        toFiniteNumber(data.PlantCrushingCapacity),
+        2,
+      ),
+  },
+  BagasseConsumptionBoiler: {
+    label: 'Bagasse Consumption - Boiler (Qtls)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.steamGeneration) * 10,
+        toFiniteNumber(data.steamFuelRatio_Avg),
+        2,
+      ),
+  },
+  BagasseConsumptionRVF: {
+    label: 'Bagasse Consumption - RVF (Qtls)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(((toFiniteNumber(data.caneCrushed) * 0.8) / 100).toFixed(2)),
+  },
+  TotalBagasseConsumption: {
+    label: 'Total Bagasse Consumption (Qtls)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.BagasseConsumptionBoiler) +
+          toFiniteNumber(data.BagasseConsumptionRVF)
+        ).toFixed(2),
+      ),
+  },
+  BagasseSavingCalc: {
+    label: 'Bagasse Saving Quantity (Qtls)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.BagasseCalc) -
+          toFiniteNumber(data.TotalBagasseConsumption)
+        ).toFixed(2),
+      ),
+  },
+  BagasseSavingPerCane: {
+    label: 'Bagasse Saving (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.BagasseSavingCalc) * 100,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  ExhaustCondensateReturnPerSteam: {
+    label: 'Exhaust Condensate Return (% Steam)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.exhaustCondensateReturn) * 100,
+        toFiniteNumber(data.boilingHouseSteamConsumption),
+        2,
+      ),
+  },
+  WaterVacuumFilter: {
+    label: 'Vacuum Filter Water',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) => toFiniteNumber(data.WaterVacuumFilter),
+  },
+  WaterPanA_Ref: {
+    label: 'Pan A / Refinery Water',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) => toFiniteNumber(data.WaterPanA_Ref),
+  },
+  WaterPanB_C: {
+    label: 'Pan B & C Water',
+    type: 'ADDITIVE',
+    hidden: true,
+    calculate: (data) => toFiniteNumber(data.WaterPanB_C),
+  },
+  WaterVacuumFilterPerCane: {
+    label: 'Vacuum Filter Water (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.WaterVacuumFilter) * 1000,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  WaterPanA_RefPerCane: {
+    label: 'Pan A / Refinery Water (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.WaterPanA_Ref) * 1000,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+  WaterPanB_CPerCane: {
+    label: 'Pan B & C Water (% Cane)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      safeDivide(
+        toFiniteNumber(data.WaterPanB_C) * 1000,
+        toFiniteNumber(data.caneCrushed),
+        2,
+      ),
+  },
+
+  // --- Weighted Purity Formulas (Pol * 100 / Brix using *_Avg) ---
+  primaryJuicePty: {
+    label: 'Primary Juice Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.primaryJuiceBrix_Avg, data.primaryJuicePol_Avg),
+  },
+  MixedJuicePty: {
+    label: 'Mixed Juice Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.mixedJuiceBrix_Avg, data.mixedJuicePol_Avg),
+  },
+  lastMillJuicePty: {
+    label: 'Last Mill Juice Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.lastMillJuiceBrix_Avg, data.lastMillJuicePol_Avg),
+  },
+  ClearJuicePty: {
+    label: 'Clear Juice Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.clearJuiceBrix_Avg, data.clearJuicePol_Avg),
+  },
+  divertedSyrupPty: {
+    label: 'Diverted Syrup Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.divertedSyrupBrix_Avg, data.divertedSyrupPol_Avg),
+  },
+  unsulphuredSyrupPty: {
+    label: 'Unsulphured Syrup Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(
+        data.unsulphuredSyrupBrix_Avg,
+        data.unsulphuredSyrupPol_Avg,
+      ),
+  },
+  SulphuredSyrupPty: {
+    label: 'Sulphured Syrup Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.sulphuredSyrupBrix_Avg, data.sulphuredSyrupPol_Avg),
+  },
+  filterJuicePty: {
+    label: 'Filter Juice Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.filterJuiceBrix_Avg, data.filterJuicePol_Avg),
+  },
+  finalMolassesPty: {
+    label: 'Final Molasses Purity (%)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      computePurity(data.finalMolassesBrix_Avg, data.finalMolassesPol_Avg),
+  },
+
+  // --- Purity Drop / Rise ---
+  PurityDropPJtoMJ: {
+    label: 'Purity Drop (Primary Juice to Mixed Juice)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.primaryJuicePty) -
+          toFiniteNumber(data.MixedJuicePty)
+        ).toFixed(2),
+      ),
+  },
+  PurityRiseMJtoCJ: {
+    label: 'Purity Rise (Mixed Juice to Clear Juice)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.ClearJuicePty) -
+          toFiniteNumber(data.MixedJuicePty)
+        ).toFixed(2),
+      ),
+  },
+  PurityDropCJtoSyrup: {
+    label: 'Purity Drop (Clear Juice to Sulphured Syrup)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.ClearJuicePty) -
+          toFiniteNumber(data.SulphuredSyrupPty)
+        ).toFixed(2),
+      ),
+  },
+  PurityDropPJtoFM: {
+    label: 'Purity Drop (Primary Juice to Final Molasses)',
+    type: 'DERIVED',
+    calculate: (data) =>
+      Number(
+        (
+          toFiniteNumber(data.primaryJuicePty) -
+          toFiniteNumber(data.finalMolassesPty)
+        ).toFixed(2),
+      ),
+  },
 };

@@ -19,13 +19,9 @@ import { PowerOff } from 'lucide-react';
 
 const getInitialValues = () => {
   const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
+  const currentDate = today.toISOString().split('T')[0];
   const hours = String(today.getHours()).padStart(2, '0');
   const minutes = String(today.getMinutes()).padStart(2, '0');
-
-  const currentDate = `${year}-${month}-${day}`;
   const currentTime = `${hours}:${minutes}`;
 
   return {
@@ -235,7 +231,11 @@ export const NewLogPage = () => {
           return d2 - d1;
         });
 
-        const prevLog = sortedLogsDesc[0];
+        const prevLog = sortedLogsDesc.find((l) => {
+          if (l.dayType && l.dayType !== 'NORMAL') return false;
+          const parsed = typeof l.payload === 'string' ? JSON.parse(l.payload) : l.payload;
+          return parsed && Object.keys(parsed).length > 0;
+        });
         if (prevLog) {
           const prevParsed = typeof prevLog.payload === 'string' ? JSON.parse(prevLog.payload) : prevLog.payload;
           previousDayFields.forEach(({ currentFieldId, prevFieldId }) => {
