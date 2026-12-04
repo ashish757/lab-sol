@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Put, Patch, Query, UseGuards, Req } from '@nestjs/common';
 import { DailyLogsService } from './dailyLogs.service';
 import { UpsertDailyLogDto } from './dto/dailyLog.dto';
+import { UnlockLogDto } from './dto/unlockLog.dto';
 import { apiRoutes } from '@shared/routes.config';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -20,8 +21,8 @@ export class DailyLogsController {
   @Get(apiRoutes.dailyLogs.unitLogs)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(Role.SUPER_ADMIN, Role.ORG_ADMIN, Role.ORG_STAFF, Role.UNIT_OPERATOR)
-  getLogsForUnit(@Param('unitId') unitId: string) {
-    return this.dailyLogsService.getLogsForUnit(unitId);
+  getLogsForUnit(@Param('unitId') unitId: string, @Req() request: any) {
+    return this.dailyLogsService.getLogsForUnit(unitId, request.user);
   }
 
   /**
@@ -36,8 +37,6 @@ export class DailyLogsController {
     @Req() request: any
   ) {
     const currentUser = request.user;
-    // ensure currentUser has access to this unitId handled in guards/service normally, 
-    // but we use their orgId
     return this.dailyLogsService.upsertLog(unitId, currentUser.orgId, currentUser, dto);
   }
 
@@ -58,8 +57,8 @@ export class DailyLogsController {
   @Post(apiRoutes.dailyLogs.unlock)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(Role.ORG_ADMIN, Role.SUPER_ADMIN)
-  unlockLog(@Param('id') id: string, @Body() body: { hours?: number }) {
-    return this.dailyLogsService.unlockLog(id, body.hours);
+  unlockLog(@Param('id') id: string, @Body() body: UnlockLogDto, @Req() request: any) {
+    return this.dailyLogsService.unlockLog(id, request.user, body);
   }
 
   // --- Adapted Legacy Endpoints ---

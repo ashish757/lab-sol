@@ -41,6 +41,7 @@ export class AuthService {
     const authenticationPayload = {
       sub: existingUserRecord.id,
       email: existingUserRecord.email,
+      name: existingUserRecord.name,
       role: existingUserRecord.role,
       orgId: existingUserRecord.orgId,
       unitId: existingUserRecord.unitId,
@@ -54,6 +55,7 @@ export class AuthService {
       user: {
         id: existingUserRecord.id,
         email: existingUserRecord.email,
+        name: existingUserRecord.name,
         role: existingUserRecord.role,
         orgId: existingUserRecord.orgId,
         unitId: existingUserRecord.unitId,

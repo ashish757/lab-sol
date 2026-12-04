@@ -363,7 +363,9 @@ export const LogsPage = () => {
                                 <FileText size={14} className="text-indigo-500" />
                                 View
                               </Link>
-                              {!isAdminOrStaff && (log.status === 'UNLOCKED' || log.status === 'DRAFT') && (
+                              {(user?.role === 'UNIT_OPERATOR' || user?.role === 'ORG_ADMIN') &&
+                                (log.status === 'UNLOCKED' || log.status === 'DRAFT') &&
+                                (!log.dayType || log.dayType === 'NORMAL') && (
                                 <Link
                                   to={getPagePath.editLogData(log.id)}
                                   className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-amber-50 text-amber-700 text-xs font-bold rounded-lg border border-slate-200 hover:border-amber-200 transition-all shadow-sm"

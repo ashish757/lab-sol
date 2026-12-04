@@ -1,8 +1,11 @@
 import { Injectable, ForbiddenException, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpsertDailyLogDto } from './dto/dailyLog.dto';
+import { UnlockLogDto } from './dto/unlockLog.dto';
 import { Prisma, Role, LogStatus, LogDayType } from '@prisma/client';
 import { CalculationsService } from '../calculations/calculations.service';
+
+export const INDEFINITE_UNLOCK_DATE = new Date('9999-12-31T23:59:59.000Z');
 
 @Injectable()
 export class DailyLogsService {
@@ -114,18 +117,40 @@ export class DailyLogsService {
     }
   }
 
-  async getLogsForUnit(unitId: string) {
+  private async assertUnitAccess(unitId: string, currentUser?: any) {
+    if (!unitId) {
+      throw new BadRequestException('Unit ID is required.');
+    }
+    const unit = await this.prisma.unit.findUnique({ where: { id: unitId } });
+    if (!unit) {
+      throw new NotFoundException('Unit not found');
+    }
+
+    if (currentUser) {
+      if (currentUser.role === Role.UNIT_OPERATOR && unit.id !== currentUser.unitId) {
+        throw new ForbiddenException('Access denied for this unit.');
+      }
+      if (
+        (currentUser.role === Role.ORG_ADMIN || currentUser.role === Role.ORG_STAFF) &&
+        unit.orgId !== currentUser.orgId
+      ) {
+        throw new ForbiddenException('Access denied for this organization unit.');
+      }
+    }
+
+    return unit;
+  }
+
+  async getLogsForUnit(unitId: string, currentUser?: any) {
+    const unit = await this.assertUnitAccess(unitId, currentUser);
+
     const session = await this.prisma.sessionData.findFirst({
       where: { unitId, isLocked: true },
       orderBy: { createdAt: 'desc' }
     });
 
     if (session) {
-      // Find orgId from unit to run auto-lock
-      const unit = await this.prisma.unit.findUnique({ where: { id: unitId }});
-      if (unit) {
-        await this.autoLockAndFillMissedDays(unitId, unit.orgId, session);
-      }
+      await this.autoLockAndFillMissedDays(unitId, unit.orgId, session);
     }
 
     return this.prisma.dailyLog.findMany({
@@ -139,6 +164,10 @@ export class DailyLogsService {
   }
 
   async upsertLog(unitId: string, orgId: string, currentUser: any, dto: UpsertDailyLogDto & { dayType?: LogDayType }) {
+    const unit = await this.assertUnitAccess(unitId, currentUser);
+    const effectiveOrgId = unit.orgId ?? orgId;
+    const userId = currentUser?.id ?? currentUser?.sub ?? null;
+    const userName = currentUser?.name ?? null;
     const requestedDate = this.normalizeUtcDate(dto.createdAt);
     const requestedDateStr = requestedDate.toISOString().split('T')[0];
 
@@ -152,7 +181,7 @@ export class DailyLogsService {
       throw new BadRequestException('No active locked session data found. Please contact admin to lock session data first.');
     }
 
-    await this.autoLockAndFillMissedDays(unitId, orgId, session);
+    await this.autoLockAndFillMissedDays(unitId, effectiveOrgId, session);
 
     if (session.sessionOffDate) {
       if (requestedDateStr > session.sessionOffDate) {
@@ -211,7 +240,7 @@ export class DailyLogsService {
           break;
         }
 
-        if (log.status === LogStatus.UNLOCKED) {
+        if (log.status === LogStatus.UNLOCKED && !log.unlockExpiresAt) {
           nextExpectedDate = logDateStr;
           missingOrUnlocked = true;
           break;
@@ -232,31 +261,35 @@ export class DailyLogsService {
       throw new BadRequestException(`Sequential upload required. You must complete data for ${nextExpectedDate} first.`);
     }
 
-    const sanitizedPayload = { ...(dto.payload as Record<string, any>) };
+    const effectiveDayType = dto.dayType ?? LogDayType.NORMAL;
+    const sanitizedPayload =
+      effectiveDayType === LogDayType.SHUTDOWN
+        ? {}
+        : { ...(dto.payload as Record<string, any>) };
 
     const savedLog = await this.prisma.dailyLog.upsert({
       where: { unitId_createdAt: { unitId, createdAt: requestedDate } },
       update: {
         payload: sanitizedPayload as Prisma.InputJsonValue,
-        dayType: dto.dayType ?? LogDayType.NORMAL,
-        updatedById: currentUser?.id,
+        dayType: effectiveDayType,
+        updatedById: userId,
         updatedByEmail: currentUser?.email,
-        updatedByName: currentUser?.name,
+        updatedByName: userName,
       },
       create: {
         createdAt: requestedDate,
         payload: sanitizedPayload as Prisma.InputJsonValue,
         status: LogStatus.UNLOCKED,
-        dayType: dto.dayType ?? LogDayType.NORMAL,
+        dayType: effectiveDayType,
         unitId: unitId,
-        orgId: orgId,
+        orgId: effectiveOrgId,
         sessionDataId: session.id,
-        createdById: currentUser?.id,
+        createdById: userId,
         createdByEmail: currentUser?.email,
-        createdByName: currentUser?.name,
-        updatedById: currentUser?.id,
+        createdByName: userName,
+        updatedById: userId,
         updatedByEmail: currentUser?.email,
-        updatedByName: currentUser?.name,
+        updatedByName: userName,
       },
     });
 
@@ -338,7 +371,7 @@ export class DailyLogsService {
       whereClause.unitId = currentUser.unitId;
     }
 
-    return this.prisma.dailyLog.findUnique({
+    return this.prisma.dailyLog.findFirst({
       where: whereClause,
     });
   }
@@ -353,14 +386,18 @@ export class DailyLogsService {
       throw new BadRequestException('Daily log is already locked');
     }
 
+    const userId = currentUser?.id ?? currentUser?.sub ?? null;
+    const userName = currentUser?.name ?? null;
+
     const updatedLog = await this.prisma.dailyLog.update({
       where: { id },
       data: {
         status: LogStatus.LOCKED,
         lockedAt: new Date(),
-        updatedById: currentUser?.id,
+        unlockExpiresAt: null,
+        updatedById: userId,
         updatedByEmail: currentUser?.email,
-        updatedByName: currentUser?.name,
+        updatedByName: userName,
       }
     });
 
@@ -369,21 +406,36 @@ export class DailyLogsService {
     return updatedLog;
   }
 
-  async unlockLog(id: string, hours?: number) {
+  async unlockLog(id: string, currentUser?: any, options?: UnlockLogDto) {
     const log = await this.prisma.dailyLog.findUnique({ where: { id } });
     if (!log) throw new NotFoundException('Log not found');
 
-    let unlockExpiresAt: Date | null = null;
-    if (hours && hours > 0) {
-      unlockExpiresAt = new Date(Date.now() + hours * 3600 * 1000);
+    if (
+      currentUser?.role === Role.ORG_ADMIN &&
+      log.orgId !== currentUser.orgId
+    ) {
+      throw new ForbiddenException('Access denied for this organization log.');
     }
+
+    const hours = options?.hours;
+    const unlockExpiresAt: Date =
+      hours && hours > 0
+        ? new Date(Date.now() + hours * 3600 * 1000)
+        : INDEFINITE_UNLOCK_DATE;
+
+    const userId = currentUser?.id ?? currentUser?.sub ?? null;
+    const userName = currentUser?.name ?? null;
 
     return this.prisma.dailyLog.update({
       where: { id },
-      data: { 
-        status: LogStatus.UNLOCKED, 
-        lockedAt: null, 
-        unlockExpiresAt 
+      data: {
+        status: LogStatus.UNLOCKED,
+        lockedAt: null,
+        unlockExpiresAt,
+        ...(options?.resetToNormal ? { dayType: LogDayType.NORMAL } : {}),
+        updatedById: userId,
+        updatedByEmail: currentUser?.email,
+        updatedByName: userName,
       },
     });
   }

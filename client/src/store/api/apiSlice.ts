@@ -152,10 +152,18 @@ export const apiSlice = createApi({
       invalidatesTags: ['Logs'],
     }),
     unlockUnitLog: builder.mutation({
-      query: ({ logId, hours }: { logId: string, hours?: number }) => ({
+      query: ({
+        logId,
+        hours,
+        resetToNormal,
+      }: {
+        logId: string;
+        hours?: number;
+        resetToNormal?: boolean;
+      }) => ({
         url: API_ENDPOINTS.UNLOCK_UNIT_LOG(logId),
         method: 'POST',
-        body: { hours },
+        body: { hours, resetToNormal },
       }),
       invalidatesTags: ['Logs'],
     }),
@@ -171,6 +179,7 @@ export const apiSlice = createApi({
           return res.blob();
         },
       }),
+      invalidatesTags: ['Logs'],
       transformResponse: (res: Blob, meta: any) => {
         const contentDisposition = meta?.response?.headers.get('content-disposition') || '';
         const match = contentDisposition.match(/Daily_Report_([^.]+)\.xlsx/);

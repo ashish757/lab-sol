@@ -9,7 +9,7 @@
 - **Multi-tenant Organization & Unit Management:** `SUPER_ADMIN` org invitations/cancellation, `ORG_ADMIN` unit CRUD, staff/operator invitations, invite cancellation, and user unit reassignment/status updates.
 - **Invite-Only Onboarding & RBAC Auth:** `MagicLinkService` (24h bcrypt-hashed invite tokens), Resend email templates, preview/activation endpoints, `AuthGuard` + `RolesGuard`, and frontend `ProtectedRoute` / `RoleGuard`.
 - **Session Configuration & Locking:** `SessionData` management (`POST /api/sessions/upsert`, `POST /api/sessions/lock/:id`), unit season date syncing, and `SessionSettingsPage.tsx`.
-- **Daily Log Entry & Lifecycle:** ~230-field form (`shared/analysisFields.ts` + RHF + dynamic Zod schema), previous-day carry-over (`previousDayData`), sequential date enforcement, 48-hour auto-lock + `MISSED_SHUTDOWN` backfill, manual lock, and admin timed unlock (`unlockExpiresAt`).
+- **Daily Log Entry & Lifecycle:** ~230-field form (`shared/analysisFields.ts` + RHF + dynamic Zod schema), previous-day carry-over (`previousDayData`), sequential date enforcement (skipping admin-unlocked past logs), `SHUTDOWN` marking (`UpsertDailyLogDto.dayType`), 48-hour auto-lock + `MISSED_SHUTDOWN` backfill, manual lock (operator & `ORG_ADMIN`), admin timed or indefinite (`9999-12-31T23:59:59Z`) unlock with `SHUTDOWN`/`MISSED_SHUTDOWN` -> `NORMAL` reset (`UnlockLogDto`), and admin log editing via `/unit/log-data/:id/edit` and `OrgAdminUnitDetailsPage.tsx`. Also normalized JWT `id` / `userId` / `name` across `AuthService` & `AuthGuard`.
 - **Calculation Engine:** `CalculationsService` recursive `FormulaRegistry` evaluation (`ADDITIVE` / `DERIVED`, `onDate` / `toMonth` / `toDate`) with UTC date normalization, `MISSED_SHUTDOWN` calculation backfill + cascade, month-boundary rollover across gaps, weighted-average derived metrics, and unit tests (`calculations.service.spec.ts`, `dailyLogs.service.spec.ts`).
 - **Reporting & Exports:** Calculated multi-column Excel export (`POST /api/reports/:id/calculated-excel`) with strict separation between metric IDs and human-readable titles, template Excel export (`GET /api/reports/daily-logs/download/:id`, `POST /api/reports/save-and-generate`) populated with `DailyCalculation` `TimeMetric` values, and client-side Custom Report TSV builder (`CustomReportPage.tsx`) supporting `onDate` / `toMonth` / `toDate` columns (`reports.service.spec.ts`).
 - **Landing & Dashboards:** Responsive `LandingPage.tsx` (MillOps branding) and role dashboards (`SuperAdminDash`, `OrgAdminDash`, `OrgStaffDash`, `UnitOperatorDash`).
@@ -31,22 +31,17 @@
 
 Verified from the current codebase:
 
-1. **Mark Shutdown fails validation (`NewLogPage.tsx` vs `UpsertDailyLogDto`):** `NewLogPage.tsx` sends `{ createdAt, payload: {}, dayType: 'SHUTDOWN' }` to `PUT /api/daily-logs/unit/:unitId/upsert`, but `UpsertDailyLogDto` (`server/src/dailyLogs/dto/dailyLog.dto.ts`) only declares `createdAt` and `payload`. Because `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })` is enabled globally in `server/src/main.ts`, requests containing `dayType` are rejected.
-2. **JWT user property mismatch (`id` / `userId` / `name` vs `sub`):** `AuthService.login` signs JWTs with `{ sub, email, role, orgId, unitId }`. However:
-   - `SessionsService` reads `user.userId` and `user.name` (both `undefined`, leaving `createdById`/`updatedById`/`*Name` null).
-   - `DailyLogsService` reads `currentUser?.id` and `currentUser?.name` (both `undefined`).
-   - `UsersController.updateUser` reads `req.user.id` (so self-modification check `targetUserId === requesterId` compares against `undefined`).
-3. **Remaining legacy template keys (`shared/excelMapping.ts`):** `caneCrushed` is still mapped to both rows 14 and 19, and a few legacy rows (`plantStartDate`, `l31S`, `sentOutMolassesTrs`, etc.) do not correspond to fields in `shared/analysisFields.ts` (though `imbibitionWaterCalc`, `l31*` analysis keys, `steamFuelRatio_Avg`, and row 96 bagasse keys were aligned).
-4. **Authorization gaps:**
+1. **Remaining legacy template keys (`shared/excelMapping.ts`):** `caneCrushed` is still mapped to both rows 14 and 19, and a few legacy rows (`plantStartDate`, `l31S`, `sentOutMolassesTrs`, etc.) do not correspond to fields in `shared/analysisFields.ts` (though `imbibitionWaterCalc`, `l31*` analysis keys, `steamFuelRatio_Avg`, and row 96 bagasse keys were aligned).
+2. **Authorization gaps (outside DailyLogs):**
    - `SessionsController` uses `AuthGuard` without `RolesGuard` or `orgId` ownership checks.
    - `ReportsController` `downloadTemplate` has no auth guard; `downloadOne`, `saveAndGenerate`, and `downloadCalculatedExcel` lack `RolesGuard` and `orgId`/`unitId` ownership checks.
    - `UsersController.cancelInvite` has a `TODO` comment to verify `tokenId` belongs to `request.user.orgId`.
-5. **Security / Auth hardening:**
+3. **Security / Auth hardening:**
    - `AuthModule` and `AuthGuard` fall back to hardcoded `'secret'` if `JWT_SECRET` is unset, and JWTs have no expiration (`expiresIn`).
    - `LoginPage.tsx` pre-fills seed credentials (`admin@example.com` / `pass`) in initial React state.
    - Redux `authSlice` does not persist tokens across page reloads.
-6. **Timezone assumptions:** `DailyLogsService` and `NewLogPage.tsx` evaluate day-end and 48-hour auto-lock boundaries using `UTC` (`setUTCHours`, `toISOString().split('T')[0]`), which may not align with local mill timezones (e.g., IST).
-7. **Broken tests & workspace clutter:**
+4. **Timezone assumptions:** `DailyLogsService` and `NewLogPage.tsx` evaluate day-end and 48-hour auto-lock boundaries using `UTC` (`setUTCHours`, `toISOString().split('T')[0]`), which may not align with local mill timezones (e.g., IST).
+5. **Broken tests & workspace clutter:**
    - `server/package.json` `test:e2e` references `./test/jest-e2e.json`, while the directory is named `server/test 22-46-48-891/`.
    - `UnitsController` and `UnitsService` specs lack mocked `PrismaService` providers.
    - Root/subfolders contain leftover duplicate/artifact files (`server/node_modules 14-58-19-518/`, `server/src/generated 14-52-58-427/`, `server/src/app.controller.spec.ts 22-46-52-291.ts`, `client/src/assets 22-05-51-577/`, `client/client.zip`, `server/error.log`, `server/clean-duplicates.js`, `server/rename-duplicates.js`).
@@ -55,7 +50,6 @@ Verified from the current codebase:
 
 ## Next Steps
 
-- Fix `UpsertDailyLogDto` (`dayType`) and JWT `sub` vs `id`/`userId` mismatch.
 - Add `RolesGuard` and tenant ownership checks to `SessionsController`, `ReportsController`, and `UsersController.cancelInvite`.
 - Configure `JWT_SECRET` (fail fast if missing in production) and JWT expiration / refresh tokens.
 - Clean up duplicate timestamped folders/files and repair Jest unit + e2e test suites.

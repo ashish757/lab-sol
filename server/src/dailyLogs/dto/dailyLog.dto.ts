@@ -1,4 +1,5 @@
-import { IsDateString, IsNotEmpty, IsObject } from 'class-validator';
+import { LogDayType } from '@prisma/client';
+import { IsDateString, IsEnum, IsNotEmpty, IsObject, IsOptional } from 'class-validator';
 
 export class UpsertDailyLogDto {
   @IsNotEmpty()
@@ -8,4 +9,8 @@ export class UpsertDailyLogDto {
   @IsNotEmpty()
   @IsObject()
   payload: Record<string, unknown>;
+
+  @IsOptional()
+  @IsEnum(LogDayType)
+  dayType?: LogDayType;
 }

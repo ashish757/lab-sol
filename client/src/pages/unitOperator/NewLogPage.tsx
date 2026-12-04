@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { CalendarX, Clock } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { CalendarX, Clock, ArrowLeft } from 'lucide-react';
+import { useParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
 import { useForm, FormProvider } from 'react-hook-form';
@@ -12,10 +12,12 @@ import { FormSidebar } from '../../components/analysis/FormSidebar';
 import { FormSection } from '../../components/analysis/FormSection';
 import { useFormContext } from 'react-hook-form';
 import { getAllFields } from '../../config/analysisConfig';
-import { useUpsertUnitLogMutation, useFetchUnitLogsQuery, useSaveAndGenerateReportMutation, useGetActiveSessionQuery, useLockUnitLogMutation } from '../../store/api/apiSlice';
+import { useUpsertUnitLogMutation, useFetchUnitLogsQuery, useSaveAndGenerateReportMutation, useGetActiveSessionQuery, useLockUnitLogMutation, useGetDailyLogByIdQuery } from '../../store/api/apiSlice';
 import { useDailyLogCalculations, CALCULATIONS_CONFIG } from '../../hooks/useDailyLogCalculations';
 import { useModal } from '../../hooks/useModal';
 import { PowerOff } from 'lucide-react';
+import { Role } from '../../types/auth';
+import { getPagePath } from '../../config/routesConfig';
 
 const getInitialValues = () => {
   const today = new Date();
@@ -51,18 +53,25 @@ export const NewLogPage = () => {
   const [selectedPastDate, setSelectedPastDate] = useState<string>('');
 
   const { user } = useSelector((state: RootState) => state.auth);
+  const isOrgAdmin = user?.role === Role.ORG_ADMIN;
   const [upsertUnitLog, { isLoading: isUpserting }] = useUpsertUnitLogMutation();
   const [lockUnitLog, { isLoading: isLocking }] = useLockUnitLogMutation();
   const [saveReport] = useSaveAndGenerateReportMutation();
   const { showModal, ModalComponent } = useModal();
   const initialValues = useMemo(() => getInitialValues(), []);
+
+  const { data: editLog, isLoading: isEditLogLoading } = useGetDailyLogByIdQuery(editLogId as string, {
+    skip: !editLogId,
+  });
+
+  const effectiveUnitId = editLog?.unitId || user?.unitId || '';
   
-  const { data: session, isLoading: isSessionLoading } = useGetActiveSessionQuery(user?.unitId as string, {
-    skip: !user?.unitId,
+  const { data: session, isLoading: isSessionLoading } = useGetActiveSessionQuery(effectiveUnitId, {
+    skip: !effectiveUnitId,
   });
   
-  const { data: logs = [], isLoading: isLogsLoading } = useFetchUnitLogsQuery(user?.unitId as string, {
-    skip: !user?.unitId,
+  const { data: logs = [], isLoading: isLogsLoading } = useFetchUnitLogsQuery(effectiveUnitId, {
+    skip: !effectiveUnitId,
   });
 
   const { activeDate, selectedLogStatus, selectedLogId, isFillingPastData, currentDayType, hasDayEnded, missedDates } = useMemo(() => {
@@ -112,7 +121,7 @@ export const NewLogPage = () => {
             break;
           }
           
-          if (log.status === 'UNLOCKED') {
+          if (log.status === 'UNLOCKED' && !(log as any).unlockExpiresAt) {
             nextExpectedDate = logDateStr;
             missingOrUnlocked = true;
             break;
@@ -298,7 +307,7 @@ export const NewLogPage = () => {
     };
 
     try {
-      await upsertUnitLog({ unitId: user?.unitId, data: payload }).unwrap();
+      await upsertUnitLog({ unitId: effectiveUnitId, data: payload }).unwrap();
     } catch (err: any) {
       await showModal({ type: 'alert', title: 'Error', message: err?.data?.message || 'Failed to save Data' });
     }
@@ -322,7 +331,7 @@ export const NewLogPage = () => {
     };
 
     try {
-      await upsertUnitLog({ unitId: user?.unitId, data: payload }).unwrap();
+      await upsertUnitLog({ unitId: effectiveUnitId, data: payload }).unwrap();
       await showModal({ type: 'alert', title: 'Success', message: 'Day marked as shutdown successfully.' });
     } catch (err: any) {
       await showModal({ type: 'alert', title: 'Error', message: err?.data?.message || 'Failed to mark shutdown' });
@@ -443,7 +452,7 @@ export const NewLogPage = () => {
     }
   };
 
-  if (isSessionLoading || isLogsLoading) {
+  if (isEditLogLoading || isSessionLoading || isLogsLoading) {
     return (
       <div className="flex flex-col h-full bg-slate-50 items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-indigo-200 border-t-indigo-600 shadow-md"></div>
@@ -501,9 +510,21 @@ export const NewLogPage = () => {
             blockingDate={activeDate}
             isFillingPastData={isFillingPastData}
             hideLockDataButton={!selectedLogId || selectedLogStatus === 'LOCKED' || currentDayType === 'SHUTDOWN'}
+            showExportButton={!isOrgAdmin && Boolean(user?.unitId)}
           />
 
           <div className="flex-1 overflow-y-auto p-6 lg:p-8 bg-slate-50 relative scroll-smooth flex flex-col items-center">
+            {editLogId && (
+              <div className="max-w-5xl w-full mb-4">
+                <Link
+                  to={isOrgAdmin && effectiveUnitId ? getPagePath.orgUnitDetails(effectiveUnitId) : getPagePath.logsList()}
+                  className="inline-flex items-center text-sm font-bold text-slate-500 hover:text-indigo-600 transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4 mr-1.5" />
+                  {isOrgAdmin ? 'Back to Unit Details' : 'Back to Logs'}
+                </Link>
+              </div>
+            )}
             
             {/* Toggle Mode */}
             {!editLogId && (

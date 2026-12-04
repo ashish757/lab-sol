@@ -17,9 +17,10 @@ interface FormSidebarProps {
   blockingDate?: string;
   isFillingPastData?: boolean;
   hideLockDataButton?: boolean;
+  showExportButton?: boolean;
 }
 
-export const FormSidebar = ({ config, activeSection, hasUploadedData, onScrollTo, onUploadData, onLockData, isSubmitting = false, hasUnsavedChanges = false, isLocked = false, blockingDate, hideLockDataButton = false }: FormSidebarProps) => {
+export const FormSidebar = ({ config, activeSection, hasUploadedData, onScrollTo, onUploadData, onLockData, isSubmitting = false, hasUnsavedChanges = false, isLocked = false, blockingDate, hideLockDataButton = false, showExportButton = false }: FormSidebarProps) => {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   
   const toggleGroup = (groupId: string) => {
@@ -85,6 +86,15 @@ export const FormSidebar = ({ config, activeSection, hasUploadedData, onScrollTo
               </button>
             )}
           </div>
+          {showExportButton && !isLocked && (
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full px-2 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs font-bold rounded-lg transition-all text-center select-none cursor-pointer uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Save &amp; Export Excel
+            </button>
+          )}
         </div>
       </div>
 

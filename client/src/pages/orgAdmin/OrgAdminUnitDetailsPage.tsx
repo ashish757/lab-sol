@@ -1,8 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useGetUnitByIdQuery, useFetchUnitLogsQuery, useUpdateUnitMutation, useDeleteUnitMutation } from '../../store/api/apiSlice';
-import { Building, ArrowLeft, Users, Calendar, Clock, Lock, FileText, Settings, ShieldCheck, Mail, Edit2, Trash2, AlertTriangle, Unlock } from 'lucide-react';
+import { useGetUnitByIdQuery, useFetchUnitLogsQuery, useUpdateUnitMutation, useDeleteUnitMutation, useUnlockUnitLogMutation, useLockUnitLogMutation } from '../../store/api/apiSlice';
+import { Building, ArrowLeft, Users, Calendar, Clock, Lock, FileText, Settings, ShieldCheck, Mail, Edit2, Trash2, AlertTriangle, Unlock, Eye, Edit } from 'lucide-react';
 import { useModal } from '../../hooks/useModal';
-import { useUnlockUnitLogMutation } from '../../store/api/apiSlice';
+import { getPagePath } from '../../config/routesConfig';
 
 export const OrgAdminUnitDetailsPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +20,7 @@ export const OrgAdminUnitDetailsPage = () => {
   const [updateUnit] = useUpdateUnitMutation();
   const [deleteUnit] = useDeleteUnitMutation();
   const [unlockUnitLog] = useUnlockUnitLogMutation();
+  const [lockUnitLog] = useLockUnitLogMutation();
 
   if (isUnitLoading || isLogsLoading) {
     return (
@@ -79,12 +80,15 @@ export const OrgAdminUnitDetailsPage = () => {
     }
   };
 
-  const handleUnlockLog = async (logId: string) => {
+  const handleUnlockLog = async (log: any) => {
+    const isShutdownType = log.dayType === 'SHUTDOWN' || log.dayType === 'MISSED_SHUTDOWN';
     const unlockOption = await showModal({
       type: 'prompt',
       inputType: 'select',
-      title: 'Unlock Daily Log',
-      message: 'Choose how long this log should remain unlocked for operators to edit:',
+      title: isShutdownType ? 'Unlock & Reset Day to Normal' : 'Unlock Daily Log',
+      message: isShutdownType
+        ? 'This day is currently marked as a shutdown/missed day. Unlocking will reset its day type to Normal and allow editing for the selected duration:'
+        : 'Choose how long this log should remain unlocked for editing:',
       inputLabel: 'Duration',
       options: [
         { label: 'Indefinitely (Until locked manually)', value: '0' },
@@ -93,15 +97,36 @@ export const OrgAdminUnitDetailsPage = () => {
         { label: '24 Hours', value: '24' },
       ],
       defaultValue: '24',
-      confirmText: 'Unlock Log'
+      confirmText: isShutdownType ? 'Unlock & Reset' : 'Unlock Log'
     });
 
     if (unlockOption !== null) {
       try {
-        await unlockUnitLog({ logId, hours: Number(unlockOption) }).unwrap();
+        await unlockUnitLog({
+          logId: log.id,
+          hours: Number(unlockOption),
+          resetToNormal: isShutdownType,
+        }).unwrap();
       } catch (err: any) {
         await showModal({ type: 'alert', title: 'Error', message: err?.data?.message || 'Failed to unlock log' });
       }
+    }
+  };
+
+  const handleLockLog = async (logId: string) => {
+    const confirmed = await showModal({
+      type: 'confirm',
+      title: 'Lock Daily Log',
+      message: 'Are you sure you want to manually lock this log? Operators will no longer be able to edit it until unlocked again.',
+      confirmText: 'Lock Log',
+    });
+
+    if (!confirmed) return;
+
+    try {
+      await lockUnitLog(logId).unwrap();
+    } catch (err: any) {
+      await showModal({ type: 'alert', title: 'Error', message: err?.data?.message || 'Failed to lock log' });
     }
   };
 
@@ -295,15 +320,22 @@ export const OrgAdminUnitDetailsPage = () => {
                             <span className="text-sm font-bold text-slate-800">{dateStr}</span>
                           </td>
                           <td className="px-6 py-4">
-                            {log.status === 'LOCKED' ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-black uppercase tracking-wide">
-                                <Lock size={12} /> Locked
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-black uppercase tracking-wide">
-                                <FileText size={12} /> Draft
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {log.status === 'LOCKED' ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-black uppercase tracking-wide">
+                                  <Lock size={12} /> Locked
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-black uppercase tracking-wide">
+                                  <FileText size={12} /> Draft
+                                </span>
+                              )}
+                              {log.dayType && log.dayType !== 'NORMAL' && (
+                                <span className="inline-flex items-center px-2 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-black uppercase tracking-wide">
+                                  {log.dayType === 'MISSED_SHUTDOWN' ? 'Missed' : 'Shutdown'}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-6 py-4">
                             {log.updatedByName || log.updatedByEmail ? (
@@ -318,16 +350,46 @@ export const OrgAdminUnitDetailsPage = () => {
                             )}
                           </td>
                           <td className="px-6 py-4 text-right">
-                            {log.status === 'LOCKED' && (
+                            <div className="inline-flex items-center justify-end gap-2">
                               <button
-                                onClick={() => handleUnlockLog(log.id)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-[10px] font-bold rounded-lg transition-colors uppercase tracking-wide shadow-sm"
-                                title="Unlock this log to allow edits"
+                                onClick={() => navigate(getPagePath.logDataReport(log.id))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[10px] font-bold rounded-lg transition-colors uppercase tracking-wide shadow-sm"
+                                title="View log details"
                               >
-                                <Unlock size={14} />
-                                Unlock
+                                <Eye size={13} />
+                                View
                               </button>
-                            )}
+                              {log.status === 'UNLOCKED' && (!log.dayType || log.dayType === 'NORMAL') && (
+                                <>
+                                  <button
+                                    onClick={() => navigate(getPagePath.editLogData(log.id))}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-amber-200 text-amber-700 hover:bg-amber-50 text-[10px] font-bold rounded-lg transition-colors uppercase tracking-wide shadow-sm"
+                                    title="Edit log payload"
+                                  >
+                                    <Edit size={13} />
+                                    Edit
+                                  </button>
+                                  <button
+                                    onClick={() => handleLockLog(log.id)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-[10px] font-bold rounded-lg transition-colors uppercase tracking-wide shadow-sm"
+                                    title="Manually lock this log"
+                                  >
+                                    <Lock size={13} />
+                                    Lock
+                                  </button>
+                                </>
+                              )}
+                              {(log.status === 'LOCKED' || log.dayType === 'SHUTDOWN' || log.dayType === 'MISSED_SHUTDOWN') && (
+                                <button
+                                  onClick={() => handleUnlockLog(log)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-[10px] font-bold rounded-lg transition-colors uppercase tracking-wide shadow-sm"
+                                  title="Unlock this log to allow edits"
+                                >
+                                  <Unlock size={14} />
+                                  {log.dayType && log.dayType !== 'NORMAL' ? 'Unlock & Reset' : 'Unlock'}
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
