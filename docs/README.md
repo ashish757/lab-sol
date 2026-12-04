@@ -15,6 +15,6 @@ This directory is the canonical documentation for the codebase (MillOps / LabSol
 ## Supplemental Notes
 
 - [Client](./client.md) | [Server](./server.md) | [Client-Server Integration](./client-server-integration.md)
-- [Security](./security.md) | [Code Style](./code-style.md)
+- [Security](./security.md) | [Code Style](./code-style.md) | [Observability & Monitoring Plan](./observability-and-monitoring.md)
 - [Known Bugs & Limitations](./known-bugs-or-limitations.md) *(superseded by [status.md](./status.md))*
 - [Future Development](./future-development.md) *(superseded by [status.md](./status.md))*

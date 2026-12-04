@@ -15,9 +15,13 @@
 - **Landing & Dashboards:** Responsive `LandingPage.tsx` (MillOps branding) and role dashboards (`SuperAdminDash`, `OrgAdminDash`, `OrgStaffDash`, `UnitOperatorDash`).
 - **Prisma 6 Migration Baseline:** Initial migration (`server/prisma/migrations/20260902031013_init`) and `@prisma/client` `^6.18.0` in place.
 
+- **Unit Test Suites:** Server Jest suite (`calculations`, `dailyLogs`, `reports`, `units`, `sessions`, `auth`, `roles.guard`) and client Vitest + React Testing Library suite (`useDailyLogCalculations`, `analysisSchema`, `customReportFields`, `OrgAdminUnitDetailsPage`, `NewLogPage`).
+
 ---
 
 ## In Progress / Planned (`todo.txt` & Unconfirmed Roadmap)
+
+- Observability, all-request user tracing, `AuditLog`, and Sentry monitoring upgrade — documented in [observability-and-monitoring.md](./observability-and-monitoring.md)
 
 - Periodic JWT refresh tokens (`todo.txt`) — `TODO: confirm with owner`
 - Maximum concurrent sessions allowed per user (`todo.txt`) — `TODO: confirm with owner`
@@ -41,9 +45,8 @@ Verified from the current codebase:
    - `LoginPage.tsx` pre-fills seed credentials (`admin@example.com` / `pass`) in initial React state.
    - Redux `authSlice` does not persist tokens across page reloads.
 4. **Timezone assumptions:** `DailyLogsService` and `NewLogPage.tsx` evaluate day-end and 48-hour auto-lock boundaries using `UTC` (`setUTCHours`, `toISOString().split('T')[0]`), which may not align with local mill timezones (e.g., IST).
-5. **Broken tests & workspace clutter:**
+5. **Broken E2E path & workspace clutter:**
    - `server/package.json` `test:e2e` references `./test/jest-e2e.json`, while the directory is named `server/test 22-46-48-891/`.
-   - `UnitsController` and `UnitsService` specs lack mocked `PrismaService` providers.
    - Root/subfolders contain leftover duplicate/artifact files (`server/node_modules 14-58-19-518/`, `server/src/generated 14-52-58-427/`, `server/src/app.controller.spec.ts 22-46-52-291.ts`, `client/src/assets 22-05-51-577/`, `client/client.zip`, `server/error.log`, `server/clean-duplicates.js`, `server/rename-duplicates.js`).
 
 ---

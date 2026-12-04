@@ -9,7 +9,7 @@ Multi-tenant sugar mill operations and daily laboratory analysis platform (brand
 - **Build:** `cd server && npm run build` | `cd client && npm run build` (runs `tsc -b && vite build`)
 - **Typecheck:** `cd client && npx tsc -b --noEmit` | `cd server && npx tsc --noEmit`
 - **Lint:** `cd server && npm run lint` | `cd client && npm run lint`
-- **Test:** `cd server && npm test` (Jest unit tests; `npm run test:e2e` config path is currently broken—see `docs/status.md`)
+- **Test:** `cd server && npm test` (Jest unit tests; `npm run test:e2e` config path is currently broken—see `docs/status.md`) | `cd client && npm test` (Vitest + RTL)
 - **Migrate / Seed:** `cd server && npx prisma generate && npx prisma migrate deploy` | `npx prisma db seed` (truncates tables!)
 
 ## Project Structure
